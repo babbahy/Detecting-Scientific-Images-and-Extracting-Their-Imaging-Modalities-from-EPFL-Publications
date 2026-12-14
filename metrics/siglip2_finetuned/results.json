@@ -1,0 +1,12 @@
+{
+  "method": "Fine-tuned SigLIP2, captions masked",
+  "validation_set_v1": {
+    "figures": 167,
+    "precision": 0.9230769230769231,
+    "recall": 0.8955223880597015,
+    "f1": 0.9090909090909091,
+    "roc_auc": 0.9794029850746269,
+    "source": "4fb58c5:results/eval_final_dryrun/predictions_capdrop.parquet"
+  },
+  "setup": "The final ensemble runs with caption and mention features set to zero."
+}

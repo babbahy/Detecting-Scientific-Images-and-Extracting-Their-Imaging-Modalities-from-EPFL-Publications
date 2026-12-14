@@ -1,0 +1,48 @@
+{
+  "method": "Fine-tuned SigLIP2 + BGE captions",
+  "validation_set_v1": {
+    "figures": 167,
+    "precision": 0.8985507246376812,
+    "recall": 0.9253731343283582,
+    "f1": 0.9117647058823529,
+    "roc_auc": 0.9798507462686566,
+    "source": "4fb58c5:results/eval_final_dryrun/predictions.parquet"
+  },
+  "testing_set_v2": {
+    "figures": 207,
+    "scientific_figures": 96,
+    "correctly_detected": 94,
+    "missed": 2,
+    "false_alarms": 10,
+    "precision": 0.9038461538461539,
+    "recall": 0.9791666666666666,
+    "f1": 0.94,
+    "roc_auc": 0.9801051051051052,
+    "f1_95_percent_confidence_interval": [
+      0.8888888888888888,
+      0.9740943809183491
+    ],
+    "label_review": "Claude Opus reviewed the test figures blind. The team provided human feedback on the more ambiguous cases.",
+    "source": "4fb58c5:results/eval_final/gold_test_metrics.json"
+  },
+  "categories_on_validation_set_v2": {
+    "figures": 167,
+    "category_micro_f1": 0.5806451612903226,
+    "correct_assignments": 54,
+    "extra_assignments": 44,
+    "missed_assignments": 34,
+    "source": "4fb58c5:results/eval_dev/preds_gold_val_v2.parquet"
+  },
+  "original_checkpoint_sha256": {
+    "models/fitted.json": "65e3f1d95776c06a094520fa2350b6dac052f590505b8cb15c4d9895cb1dd178",
+    "models/sci_fold0.pt": "eab635992a5a9282d9b83ea0d550d6b05d34d8b4b9159a93c1a056c42226616b",
+    "models/sci_fold1.pt": "ccba8ca750ad109acc00bb4ef6282c7b5980db78cb04fa1606533e278bfbb570",
+    "models/sci_fold2.pt": "5a469a7317481a381e8eb659e2d37feb170518765ca841c4940662450bfd20b7",
+    "models/sci_fold3.pt": "11499facd71529f62be26c9c63de5016f7e0c23aa40051fd2cdc995bfdae97d3",
+    "models/sci_fold4.pt": "7ded7ffc1562e89491f6da76a8b6ab1a0f07fc8f2d043d13d132cd0b0682d943",
+    "models/frozen_ref_lr.joblib": "c27cb062d42864533db653a6917024ae218121a5399c3a18907cb223c18706e6",
+    "models/mixed_lr.joblib": "afb581033b4a4d0bcaa5628270fca777fa3d77e0cc9a01a64eff803cda7ee99c",
+    "models/modality_head.joblib": "ea2b9c6aa0feef9e3f8dbf05c010de1a3562051eafd53529fce8430da0fc2a49",
+    "models/junk_lr.joblib": "f5c343c618ca9dbaff5e227ed6aeb181d27b2e77b5018e7884532e90fb2913d6"
+  }
+}

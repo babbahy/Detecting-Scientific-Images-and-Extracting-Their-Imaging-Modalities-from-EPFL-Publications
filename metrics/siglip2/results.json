@@ -1,0 +1,11 @@
+{
+  "method": "Frozen SigLIP2, images only",
+  "validation_set_v1": {
+    "figures": 167,
+    "precision": 0.9032258064516129,
+    "recall": 0.835820895522388,
+    "f1": 0.8682170542635659,
+    "roc_auc": 0.9629850746268657,
+    "source": "4fb58c5:experiments/d2/results/binary_siglip2_so400m_384__img_lr.json"
+  }
+}
