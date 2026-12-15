@@ -6,7 +6,30 @@
     "recall": 0.9253731343283582,
     "f1": 0.9117647058823529,
     "roc_auc": 0.9798507462686566,
-    "source": "4fb58c5:results/eval_final_dryrun/predictions.parquet"
+    "source": "4fb58c5:results/eval_final_dryrun/predictions.parquet",
+    "accuracy": 0.9281437125748503,
+    "macro_f1": 0.9255793226381461,
+    "micro_f1": 0.9281437125748503,
+    "per_class": {
+      "negative": {
+        "support": 100,
+        "true_positives": 93,
+        "false_positives": 5,
+        "false_negatives": 7,
+        "precision": 0.9489795918367347,
+        "recall": 0.93,
+        "f1": 0.9393939393939394
+      },
+      "positive": {
+        "support": 67,
+        "true_positives": 62,
+        "false_positives": 7,
+        "false_negatives": 5,
+        "precision": 0.8985507246376812,
+        "recall": 0.9253731343283582,
+        "f1": 0.9117647058823529
+      }
+    }
   },
   "testing_set_v2": {
     "figures": 207,
@@ -23,7 +46,31 @@
       0.9740943809183491
     ],
     "label_review": "Claude Opus reviewed the test figures blind. The team provided human feedback on the more ambiguous cases.",
-    "source": "4fb58c5:results/eval_final/gold_test_metrics.json"
+    "source": "4fb58c5:results/eval_final/gold_test_metrics.json",
+    "accuracy": 0.9420289855072463,
+    "macro_f1": 0.9419626168224299,
+    "micro_f1": 0.9420289855072463,
+    "per_class": {
+      "negative": {
+        "support": 111,
+        "true_positives": 101,
+        "false_positives": 2,
+        "false_negatives": 10,
+        "precision": 0.9805825242718447,
+        "recall": 0.9099099099099099,
+        "f1": 0.9439252336448598
+      },
+      "positive": {
+        "support": 96,
+        "true_positives": 94,
+        "false_positives": 10,
+        "false_negatives": 2,
+        "precision": 0.9038461538461539,
+        "recall": 0.9791666666666666,
+        "f1": 0.94
+      }
+    },
+    "protocol": "Original 207 figures including seven near-duplicates of training figures."
   },
   "categories_on_validation_set_v2": {
     "figures": 167,
@@ -31,10 +78,11 @@
     "correct_assignments": 54,
     "extra_assignments": 44,
     "missed_assignments": 34,
-    "source": "4fb58c5:results/eval_dev/preds_gold_val_v2.parquet"
+    "source": "4fb58c5:results/eval_dev/preds_gold_val_v2.parquet",
+    "protocol": "Original forced-choice predictions and original category mapping."
   },
-  "original_checkpoint_sha256": {
-    "models/fitted.json": "65e3f1d95776c06a094520fa2350b6dac052f590505b8cb15c4d9895cb1dd178",
+  "release_checkpoint_sha256": {
+    "models/fitted.json": "e8b07d760a9cbe110eb5312146ad1152c026a24deeb1c772d2fcdd0be6ad627f",
     "models/sci_fold0.pt": "eab635992a5a9282d9b83ea0d550d6b05d34d8b4b9159a93c1a056c42226616b",
     "models/sci_fold1.pt": "ccba8ca750ad109acc00bb4ef6282c7b5980db78cb04fa1606533e278bfbb570",
     "models/sci_fold2.pt": "5a469a7317481a381e8eb659e2d37feb170518765ca841c4940662450bfd20b7",
@@ -44,5 +92,39 @@
     "models/mixed_lr.joblib": "afb581033b4a4d0bcaa5628270fca777fa3d77e0cc9a01a64eff803cda7ee99c",
     "models/modality_head.joblib": "ea2b9c6aa0feef9e3f8dbf05c010de1a3562051eafd53529fce8430da0fc2a49",
     "models/junk_lr.joblib": "f5c343c618ca9dbaff5e227ed6aeb181d27b2e77b5018e7884532e90fb2913d6"
+  },
+  "benchmark_sha256": "95ab9e956138eeac4504c19b8d41d2c2a0d2ede0d2bbb3a31c14931a0055e20f",
+  "technique_calibration": {
+    "rule": {
+      "with_text": 0.4,
+      "weight": 0.5,
+      "without_text": 0.5
+    },
+    "development": {
+      "with_text_original": {
+        "accuracy": 0.373134328358209,
+        "micro_f1": 0.625,
+        "macro_f1": 0.48601249178172257,
+        "unknown": 11
+      },
+      "with_text": {
+        "accuracy": 0.40298507462686567,
+        "micro_f1": 0.7446808510638298,
+        "macro_f1": 0.6810152930021491,
+        "unknown": 5
+      },
+      "without_text_original": {
+        "accuracy": 0.3582089552238806,
+        "micro_f1": 0.6296296296296297,
+        "macro_f1": 0.41758837368593466,
+        "unknown": 10
+      },
+      "without_text": {
+        "accuracy": 0.3582089552238806,
+        "micro_f1": 0.6296296296296297,
+        "macro_f1": 0.41758837368593466,
+        "unknown": 10
+      }
+    }
   }
 }

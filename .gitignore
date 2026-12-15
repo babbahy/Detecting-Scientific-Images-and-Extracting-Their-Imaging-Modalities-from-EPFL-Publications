@@ -13,3 +13,5 @@ __pycache__/
 download_errors.log
 docling_errors.log
 .DS_Store
+
+/final-weights.zip*

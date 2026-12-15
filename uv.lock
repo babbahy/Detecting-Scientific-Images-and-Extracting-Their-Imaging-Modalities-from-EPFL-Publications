@@ -1115,6 +1115,7 @@ dependencies = [
     { name = "scipy" },
     { name = "streamlit" },
     { name = "torch" },
+    { name = "torchvision" },
     { name = "transformers" },
 ]
 
@@ -1136,6 +1137,7 @@ requires-dist = [
     { name = "scipy", specifier = ">=1.18" },
     { name = "streamlit", specifier = ">=1.68,<2" },
     { name = "torch", specifier = ">=2.15.0" },
+    { name = "torchvision", specifier = ">=0.29.2" },
     { name = "transformers", specifier = "==5.27.*" },
 ]
 

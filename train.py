@@ -16,30 +16,31 @@ import numpy as np
 import pandas as pd
 from scipy.special import expit
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, f1_score, precision_score, recall_score, roc_auc_score
+from sklearn.metrics import average_precision_score, f1_score, roc_auc_score
 from sklearn.preprocessing import StandardScaler
 import torch
 
-from categories.head import CATEGORIES, CategoryHead, parent_set, select
+from categories.head import CATEGORIES, CategoryHead, UNKNOWN, targets, select, caption_evidence
 from download_papers_infoscience_api import download
 from methods.current import (
     Detector, Fold, Suffix, TextEncoder, artifact_hashes, calibrated_scores, caption_text,
-    encode_prefix, get_device, load_vision, lr_score, verify_artifacts,
+    combine_evidence, encode_prefix, get_device, letterbox, load_head, to_tensor, load_vision, lr_score, verify_artifacts,
 )
 from run import (
-    DATA, NON_BIO, ROOT, convert_papers, load_paper, paper_directories, workspace_build_lock, write_json, write_parquet,
+    DATA, NON_BIO, ROOT, _phash, convert_papers, load_paper, paper_directories, workspace_build_lock, write_json, write_parquet,
 )
 
 LABELS = ROOT / "labeled_data/labels.zip"
+BENCHMARK = LABELS.with_name("benchmark.parquet")
 INPUT_COLUMNS = ["figure_id", "image_path", "caption", "in_text_mentions", "page", "docling_label"]
 TARGETS = ["is_scientific_image", "is_mixed_figure"]
 TRAINING = "training_set_v2"
-VALIDATION = "validation_set_v1"
+VALIDATION = "validation_set_v2"
 # Label versions share the same figures within each set.
 SPLITS = {
     TRAINING: "training_set",
     VALIDATION: "validation_set",
-    "validation_set_v2": "validation_set",
+    "validation_set_v1": "validation_set",
     "testing_set_v1": "testing_set",
     "testing_set_v2": "testing_set",
 }
@@ -84,6 +85,38 @@ def check_ids(table, expected, name):
         raise ValueError(f"{name} differs from the archived split ({len(missing)} missing, {len(extra)} extra).")
 
 
+def match_crops(roster, extracted, original):
+    """Docling numbering can drift. Match within each paper and reject uncertain substitutions."""
+    matches = []
+    groups = {paper: rows for paper, rows in extracted.groupby("paper_id")} if not extracted.empty else {}
+    missing = []
+    for paper, group in roster.groupby("paper_id"):
+        candidates = {}
+        if paper in groups:
+            for row in groups[paper].itertuples():
+                _, digest = _phash(row.image_path)
+                if digest is not None:
+                    candidates[row.figure_id] = (row, digest)
+        for fid in group.figure_id:
+            target = original.loc[fid]
+            digest = int(target.phash, 16)
+            # Prefer an unchanged ID. Only remap when there is one unambiguous visual match.
+            nearby = [key for key, (row, h) in candidates.items()
+                      if (h ^ digest).bit_count() <= 4 and abs(row.width - target.width) <= 3
+                      and abs(row.height - target.height) <= 3]
+            if fid not in nearby and len(nearby) != 1:
+                missing.append(fid)
+                continue
+            row, _ = candidates.pop(fid if fid in nearby else nearby[0])
+            matches.append({"figure_id": fid, "image_path": row.image_path, "page": row.page,
+                            "docling_label": row.docling_label, "caption": target.caption,
+                            "in_text_mentions": target.in_text_mentions})
+    if missing:
+        raise ValueError(f"{len(missing)} archived crops missing or ambiguous, including {missing[0]}. "
+                         "Supply the original crops with --manifest.")
+    return pd.DataFrame(matches)
+
+
 def figure_inputs(roster, manifest, workers=3, download_mode=None):
     wanted = set(roster.figure_id)
     if manifest:
@@ -93,6 +126,14 @@ def figure_inputs(roster, manifest, workers=3, download_mode=None):
         if "figure_id" not in inputs:
             raise ValueError("The figure manifest needs a figure_id column.")
         inputs = inputs.loc[inputs.figure_id.isin(wanted)]
+        if "image_path" not in inputs:
+            raise ValueError("The figure manifest needs image_path.")
+        expected = pd.read_parquet(BytesIO(archived("figures_manifest.parquet")),
+                                   columns=["figure_id", "phash"]).set_index("figure_id").phash
+        for row in inputs.itertuples():
+            _, actual = _phash(row.image_path)
+            if actual is None or (actual ^ int(expected.at[row.figure_id], 16)).bit_count() > 4:
+                raise ValueError(f"Missing or mismatched crop for {row.figure_id}: {row.image_path}")
     else:
         paper_units = roster.drop_duplicates("paper_id").set_index("paper_id").unit.fillna("unassigned").to_dict()
         public_only = download_mode == "public"
@@ -107,8 +148,10 @@ def figure_inputs(roster, manifest, workers=3, download_mode=None):
                 raise ValueError(f"{len(missing)}/{len(paper_units)} papers are missing. Use --download with a token "
                                  "that can access them, or supply the original figure manifest and crops.")
             convert_papers(sorted(available.values()), workers)
-            inputs = pd.DataFrame(row for folder in available.values() for row in load_paper(folder, folder.parent.name)
-                                  if row["figure_id"] in wanted)
+            extracted = pd.DataFrame(row for folder in available.values()
+                                     for row in load_paper(folder, folder.parent.name))
+            original = pd.read_parquet(BytesIO(archived("figures_manifest.parquet"))).set_index("figure_id")
+            inputs = match_crops(roster, extracted, original)
     check_ids(inputs, wanted, "Extracted figures")
     return inputs
 
@@ -130,16 +173,19 @@ def prepare(args):
     for target in TARGETS:
         if target not in labels or not labels[target].isin([0, 1]).all():
             raise ValueError(f"Labels need a binary {target} column.")
+    if labels.is_mixed_figure.gt(labels.is_scientific_image).any():
+        raise ValueError("A mixed figure must be scientific.")
     if "modalities" not in labels or (split == TRAINING and "evidence_quote" not in labels):
         raise ValueError("Use the original modality annotations and, for training, teacher evidence quotes.")
 
+    if not labels.modalities.map(pd.api.types.is_list_like).all():
+        raise ValueError("Each figure needs a list of modality strings.")
+    if (labels.is_scientific_image.eq(0) & labels.modalities.map(len).gt(0)).any():
+        raise ValueError("Non-scientific figures cannot have modality targets.")
     inputs = figure_inputs(roster, args.manifest, args.workers, args.download)
     if not {"image_path", "caption", "in_text_mentions"} <= set(inputs):
         raise ValueError("The figure manifest must contain image_path, caption and in_text_mentions.")
     inputs = inputs.reindex(columns=INPUT_COLUMNS)
-    missing_images = [path for path in inputs.image_path if not isinstance(path, str) or not (ROOT / path).is_file()]
-    if missing_images:
-        raise ValueError(f"{len(missing_images)} image crops from the manifest are missing.")
     columns = ["figure_id", *TARGETS, "modalities"]
     if split == TRAINING:
         columns.append("evidence_quote")
@@ -148,7 +194,7 @@ def prepare(args):
     prepared = prepared.merge(inputs, on="figure_id", validate="one_to_one")
     prepared["caption"] = prepared.caption.fillna("")
     prepared["in_text_mentions"] = prepared.in_text_mentions.map(lambda xs: list(xs) if pd.api.types.is_list_like(xs) else [])
-    prepared["broad_categories"] = prepared.modalities.map(lambda xs: sorted(parent_set(xs)) if pd.api.types.is_list_like(xs) else [])
+    prepared["broad_categories"] = prepared.modalities.map(lambda xs: sorted(targets(xs)))
     prepared["split"] = split
     if split == TRAINING:
         folds = json.loads(archived("folds.json"))["folds"]
@@ -160,7 +206,8 @@ def prepare(args):
 
 
 def training_arrays(frame, scratch, device, offline, batch_size):
-    vision = load_vision(offline=offline, dtype=torch.float16)
+    dtype = torch.float32 if device.type == "cpu" else torch.float16
+    vision = load_vision(offline=offline, dtype=dtype)
     embedding = vision.embeddings.to(device)
     prefix = vision.encoder.layers[:23].to(device)
     frozen = Suffix(vision.encoder.layers[23:], vision.post_layernorm, vision.head).eval().to(device)
@@ -171,7 +218,7 @@ def training_arrays(frame, scratch, device, offline, batch_size):
     for start in range(0, len(rows), batch_size):
         batch = rows[start:start + batch_size]
         with torch.inference_mode():
-            hidden = encode_prefix(batch, embedding, prefix, device, torch.float16)
+            hidden = encode_prefix(batch, embedding, prefix, device, dtype)
             image_vectors.append(frozen(hidden).cpu().numpy())
             texts.append(text_encoder.encode([caption_text(row) for row in batch]))
         if tokens is None:
@@ -239,13 +286,14 @@ def train_fold(frozen, tokens, text, labels, train, validation, reference, fold,
     state = {name: value.detach().cpu().half() for name, value in member.state_dict().items()}
     torch.save(state, out / f"sci_fold{fold}.pt")
     member.load_state_dict(state, assign=True)
-    member.suffix.to(device)
+    dtype = next(frozen.parameters()).dtype
+    member.suffix.to(device=device, dtype=dtype)
     member.head.float().to(device)
     present, masked = [], []
     with torch.inference_mode():
         for i in range(0, len(validation), batch_size):
             idx = validation[i:i + batch_size]
-            visual = member.suffix(torch.as_tensor(tokens[idx], device=device))
+            visual = member.suffix(torch.as_tensor(tokens[idx], device=device, dtype=dtype))
             captions = torch.as_tensor(text[idx], device=device)
             present.append(member.head(torch.cat((visual, captions), dim=1)).flatten().cpu().numpy())
             masked.append(member.head(torch.cat((visual, torch.zeros_like(captions)), dim=1)).flatten().cpu().numpy())
@@ -261,15 +309,63 @@ def best_f1_threshold(y, probabilities):
     return float(thresholds[f1.argmax()])
 
 
-def binary_metrics(y, scores, predicted):
-    both_classes = len(np.unique(y)) == 2
+def class_scores(tp, fp, fn):
+    tp, fp, fn = int(tp), int(fp), int(fn)
     return {
-        "n": len(y), "positives": int(y.sum()),
-        "precision": precision_score(y, predicted, zero_division=0),
-        "recall": recall_score(y, predicted, zero_division=0),
-        "f1": f1_score(y, predicted, zero_division=0),
-        "roc_auc": roc_auc_score(y, scores) if both_classes else None,
-        "average_precision": average_precision_score(y, scores) if both_classes else None,
+        "support": tp + fn, "true_positives": tp, "false_positives": fp, "false_negatives": fn,
+        "precision": tp / max(1, tp + fp), "recall": tp / max(1, tp + fn),
+        "f1": 2 * tp / max(1, 2 * tp + fp + fn),
+    }
+
+
+def binary_counts(tp, fp, fn, tn):
+    positive = class_scores(tp, fp, fn)
+    negative = class_scores(tn, fn, fp)
+    n = int(tp + fp + fn + tn)
+    accuracy = float(tp + tn) / n
+    return {
+        "n": n, "positives": positive["support"], "accuracy": accuracy, "micro_f1": accuracy,
+        "macro_f1": (positive["f1"] + negative["f1"]) / 2,
+        **{k: positive[k] for k in ("precision", "recall", "f1")},
+        "per_class": {"negative": negative, "positive": positive},
+    }
+
+
+def binary_metrics(y, scores, predicted):
+    y = np.asarray(y, dtype=bool)
+    predicted = np.asarray(predicted, dtype=bool)
+    if y.ndim != 1 or not y.size or y.shape != predicted.shape or y.shape != np.shape(scores):
+        raise ValueError("Expected equally sized nonempty binary targets, scores and predictions.")
+    both = y.any() and not y.all()
+    return {
+        **binary_counts((y & predicted).sum(), (~y & predicted).sum(), (y & ~predicted).sum(),
+                        (~y & ~predicted).sum()),
+        "roc_auc": float(roc_auc_score(y, scores)) if both else None,
+        "average_precision": float(average_precision_score(y, scores)) if both else None,
+    }
+
+
+def category_metrics(truth, predicted):
+    """Exact set accuracy. Unknown abstains and cannot earn a technique hit."""
+    pairs = list(zip(truth, predicted, strict=True))
+    if not pairs:
+        raise ValueError("Expected at least one figure.")
+    actual = np.array([[name in target for name in CATEGORIES] for target, _ in pairs])
+    chosen = np.array([[name in labels for name in CATEGORIES] for _, labels in pairs])
+    tp = (actual & chosen).sum(axis=0)
+    fp = (~actual & chosen).sum(axis=0)
+    fn = (actual & ~chosen).sum(axis=0)
+    by_class = {name: class_scores(t, p, n) for name, t, p, n in zip(CATEGORIES, tp, fp, fn, strict=True)}
+    pooled = class_scores(tp.sum(), fp.sum(), fn.sum())
+    supported = [c["f1"] for c in by_class.values() if c["support"]]
+    return {
+        "n": len(pairs), "accuracy": float(np.all(actual == chosen, axis=1).mean()),
+        "unknown": sum(UNKNOWN in labels for _, labels in pairs),
+        "true_positives": pooled["true_positives"], "false_positives": pooled["false_positives"],
+        "false_negatives": pooled["false_negatives"], "micro_precision": pooled["precision"],
+        "micro_recall": pooled["recall"], "micro_f1": pooled["f1"],
+        "macro_f1": sum(supported) / len(supported) if supported else None,
+        "supported_classes": len(supported), "per_class": by_class,
     }
 
 
@@ -302,14 +398,6 @@ def choose_fusion(y, tuned, reference, nonbio, natural):
             return {**settings, "late_fusion": {"w": weight, "attempts": attempts, "passed": True}}
     return {**calibrate(y, 0.5 * (tuned + reference)),
             "late_fusion": {"w": 0.5, "attempts": attempts, "passed": False}}
-
-
-def category_metrics(truth, predicted):
-    correct = sum(len(a & b) for a, b in zip(truth, predicted, strict=True))
-    expected, found = sum(map(len, truth)), sum(map(len, predicted))
-    return {"true_positives": correct, "false_positives": found - correct, "false_negatives": expected - correct,
-            "micro_precision": correct / max(1, found), "micro_recall": correct / max(1, expected),
-            "micro_f1": 2 * correct / max(1, expected + found)}
 
 
 def category_model(features, labels, c, dropout, tau):
@@ -375,7 +463,7 @@ def fit(args):
     y = frame.is_scientific_image.to_numpy(dtype=bool)
     mixed = frame.is_mixed_figure.to_numpy(dtype=bool)
     junk = frame.junk.to_numpy(dtype=bool)
-    categories = frame.broad_categories.map(set).tolist()
+    categories = frame.modalities.map(targets).tolist()
     nonbio = frame.unit.isin(NON_BIO).to_numpy()
     natural = np.array(["natural images" in row for row in categories]) & y
     device = get_device(args.device)
@@ -402,8 +490,10 @@ def fit(args):
             mixed_scores[val & y] = lr_score(head, features[val & y])
         settings = choose_fusion(y, tuned[:, 0], reference[:, 0], nonbio, natural)
         settings["t_mixed"] = best_f1_threshold(mixed[y], mixed_scores[y])
-        modality, settings["modality_head"] = fit_categories(features[y], [row for row, pos in zip(categories, y) if pos],
-                                                              folds[y])
+        known = y & np.array([bool(row) for row in categories])
+        modality, settings["modality_head"] = fit_categories(
+            features[known], [row for row, keep in zip(categories, known) if keep], folds[known],
+        )
         junk_head = LogisticRegression(C=1, class_weight="balanced", max_iter=3000).fit(images, junk)
         for name, head in (
             ("frozen_ref_lr", fit_lr(features, y, 0.001, dropout=0.3)),
@@ -427,36 +517,257 @@ def fit(args):
     print(f"Fitted checkpoints and cross-validation metrics in {args.out}")
 
 
-def evaluate(args):
-    frame, split = load_prepared(args.dataset)
-    if split == TRAINING or set(frame.paper_id) & set(membership(TRAINING).paper_id):
-        raise ValueError("Prepare a held-out split for evaluation.")
-    verify_artifacts(args.models)
-    detector = Detector(args.models, device=args.device, offline=args.offline)
+def score_predictions(frame, predictions):
     y = frame.is_scientific_image.to_numpy(dtype=bool)
     mixed = frame.is_mixed_figure.to_numpy(dtype=bool)
-    truth = [set(row) - {"other"} if positive else set() for row, positive in zip(frame.broad_categories, y)]
+    truth = [targets(row) if positive else set() for row, positive in zip(frame.modalities, y)]
+    known = [i for i, tags in enumerate(truth) if tags]
+    eligible = [i for i, tags in enumerate(truth) if tags or not y[i]]
+
+    def categories(indices, field):
+        return category_metrics([truth[i] for i in indices],
+                                [{tag for tag, _ in predictions[i][field]} for i in indices])
+
+    return {
+        "scientific": binary_metrics(y, [row["p_sci"] for row in predictions], [row["pred_sci"] for row in predictions]),
+        "mixed": binary_metrics(y & mixed, [row["p_mixed"] for row in predictions],
+                                [row["pred_mixed"] for row in predictions]),
+        "categories": categories(eligible, "categories"),
+        "categories_on_known_positives": categories(known, "head_categories") if known else None,
+        "unscorable_positives": len(frame) - len(eligible),
+    }
+
+
+def held_out(frame, split):
+    train = membership(TRAINING)
+    if split == TRAINING or set(frame.paper_id) & set(train.paper_id):
+        raise ValueError("Prepare a held-out split for evaluation.")
+    # A paper may republish an earlier figure. Exclude matches before scoring any model.
+    hashes = pd.read_parquet(BytesIO(archived("figures_manifest.parquet")),
+                             columns=["figure_id", "phash"]).set_index("figure_id").phash.map(lambda h: int(h, 16))
+    reference = hashes.loc[train.figure_id].tolist()
+    duplicate = frame.figure_id.map(hashes).map(lambda h: any((h ^ other).bit_count() <= 4 for other in reference))
+    return frame.loc[~duplicate], int(duplicate.sum())
+
+
+def task_labels(version, split, source):
+    """Join the binary decisions and multi-label table for one cohort."""
+    def read(name):
+        table = pd.read_csv(BytesIO(archived(f"{version}/{split}/{name}.csv")), keep_default_na=False)
+        if not table.figure_id.is_unique or not table.source.isin(["original", "benchmark"]).all():
+            raise ValueError(f"Invalid {name} roster.")
+        return table.loc[table.source.eq(source)].set_index("figure_id")
+
+    binary, tags = read("scientific"), read("techniques")
+    columns = [*CATEGORIES, UNKNOWN]
+    if not binary[TARGETS].isin([0, 1]).all().all() or not tags[columns].isin([0, 1]).all().all():
+        raise ValueError("Use 0 or 1 in all label columns.")
+    if binary.is_mixed_figure.gt(binary.is_scientific_image).any():
+        raise ValueError("A mixed figure must be scientific.")
+    positives = binary.loc[binary.is_scientific_image.eq(1)]
+    ids = ["paper_id", "unit"]
+    if not tags[ids].sort_index().equals(positives[ids].sort_index()):
+        raise ValueError("Techniques must cover exactly the scientific positives.")
+    active = tags[list(CATEGORIES)]
+    if not active.sum(axis=1).eq(0).eq(tags[UNKNOWN].eq(1)).all():
+        raise ValueError("Choose supported techniques or Unknown, exclusively.")
+    labels = {idx: sorted(active.columns[row.astype(bool)]) for idx, row in zip(active.index, active.to_numpy())}
+    binary["modalities"] = [labels.get(idx, []) for idx in binary.index]
+    return binary.reset_index()
+
+
+def benchmark(split, version="v2"):
+    """Read the fixed, paper-disjoint development or test roster, including pixels."""
+    with BENCHMARK.open("rb") as file:
+        digest = hashlib.file_digest(file, "sha256").hexdigest()
+    if digest != json.loads((ROOT / "metrics/current/results.json").read_text())["benchmark_sha256"]:
+        raise ValueError("Benchmark checksum mismatch. Restore labeled_data/benchmark.parquet.")
+    frame = pd.read_parquet(BENCHMARK, filters=[("split", "=", split)])
+    labels = task_labels(version, "testing" if split == "test" else "validation", "benchmark")
+    keys = ["figure_id", "paper_id", "unit"]
+    if not frame[keys].sort_values("figure_id").reset_index(drop=True).equals(
+            labels[keys].sort_values("figure_id").reset_index(drop=True)):
+        raise ValueError("The labels must preserve all benchmark IDs and units.")
+    frame = frame.drop(columns=[*TARGETS, "modalities"]).merge(labels, on=keys, validate="one_to_one")
+    frame["page"] = None
+    frame["docling_label"] = None
+    return frame
+
+
+def tune_categories(frame, features, head):
+    """Select global cutoffs and cue strength using development positives only."""
+    if set(frame.split) != {"development"} or not frame.is_scientific_image.eq(1).all():
+        raise ValueError("Technique calibration requires development positives only.")
+    gold = frame.modalities.map(set)
+    evidence = caption_evidence(frame.caption)
+    rule, report = {}, {}
+    for mode, vectors in (("with_text", features), ("without_text", blank(features))):
+        scores = head.probabilities(vectors)
+        best = -1
+        for weight in ((0, .25, .5, .75) if mode == "with_text" else (0,)):
+            adjusted = combine_evidence(scores, evidence, weight)
+            for cutoff in (.5, .4, .6, .3, .7):
+                tags = [{name for name, _ in row} for row in select(adjusted, CATEGORIES, cutoff)]
+                metrics = category_metrics(gold, tags)
+                summary = {key: metrics[key] for key in ("accuracy", "micro_f1", "macro_f1", "unknown")}
+                if weight == 0 and cutoff == head.threshold:
+                    report[mode + "_original"] = summary
+                value = (metrics["micro_f1"] + metrics["macro_f1"]) / 2
+                if value > best:
+                    best = value
+                    rule[mode] = cutoff
+                    if mode == "with_text":
+                        rule["weight"] = weight
+                    report[mode] = summary
+    return {"rule": rule, "development": report}
+
+
+@torch.inference_mode()
+def tune(args):
+    frame = benchmark("development", args.label_version)
+    frame = frame.loc[frame.modalities.map(bool)]
+    verify_artifacts(args.models)
+    head = CategoryHead(load_head(args.models / "modality_head.joblib"))
+    device = get_device(args.device)
+    vision = load_vision(args.offline).to(device)
+    text = TextEncoder(device, offline=args.offline)
+    features = []
+    rows = list(frame.itertuples())
+    for start in range(0, len(rows), args.batch_size):
+        batch = rows[start:start + args.batch_size]
+        pixels = torch.stack([to_tensor(letterbox(BytesIO(r.png))) for r in batch])
+        images = torch.nn.functional.normalize(vision(pixel_values=pixels.to(device)).pooler_output)
+        captions = text.encode([caption_text(r) for r in batch])
+        features.append(np.column_stack([images.cpu().numpy(), captions]))
+    result = tune_categories(frame, np.vstack(features), head)
+    print(json.dumps(result, indent=2))
+    if args.out:
+        write_json(args.out, result)
+
+
+def evaluate(args):
+    if args.dataset:
+        frame, split = load_prepared(args.dataset)
+        frame, excluded = held_out(frame, split)
+    else:
+        frame, split, excluded = benchmark("test", args.label_version), "test", 0
+        if args.baseline:
+            raise ValueError("--baseline needs a prepared --dataset with original image paths.")
+    checkpoints = verify_artifacts(args.models)
+    detector = Detector(args.models, device=args.device, offline=args.offline)
     rows = list(frame.itertuples(index=False))
-    results = {"split": split, "figures": len(frame), "papers": frame.paper_id.nunique()}
-    for stage in ("with_captions", "caption_masked"):
-        if stage == "caption_masked":
-            detector.text = None
-        predictions = [result for start in range(0, len(rows), args.batch_size)
-                       for result in detector.predict(rows[start:start + args.batch_size])]
-        results[stage] = {
-            "scientific": binary_metrics(y, [row["p_sci"] for row in predictions], [row["pred_sci"] for row in predictions]),
-            "mixed": binary_metrics(y & mixed, [row["p_mixed"] for row in predictions],
-                                    [row["pred_mixed"] for row in predictions]),
-            "categories": category_metrics(truth, [{name for name, _ in row["categories"]} for row in predictions]),
-        }
+    results = {"split": split, "figures": len(frame), "papers": frame.paper_id.nunique(),
+               "units": frame.unit.nunique(), "excluded_training_matches": excluded}
+    stages = {"with_captions": [], "caption_masked": []}
+    if not args.dataset:
+        results["label_version"] = args.label_version
+    partial = args.out.with_suffix(".partial.json")
+    if args.resume:
+        if args.dataset:
+            raise ValueError("--resume is only available for the fixed benchmark.")
+        signature = hashlib.sha256()
+        for source in ("train.py", "methods/current.py", "categories/head.py", "uv.lock"):
+            signature.update((ROOT / source).read_bytes())
+        signature.update(json.dumps([checkpoints, str(detector.device), args.batch_size],
+                                    sort_keys=True).encode())
+        signature.update(hashlib.sha256(BENCHMARK.read_bytes()).digest())
+        if partial.exists():
+            saved = json.loads(partial.read_text())
+            if saved["signature"] != signature.hexdigest():
+                raise ValueError("Incompatible partial evaluation. Start without --resume or choose a new --out.")
+            stages = saved["stages"]
+            size = len(stages["with_captions"])
+            for predictions in stages.values():
+                if [p["figure_id"] for p in predictions] != frame.figure_id.tolist()[:size]:
+                    raise ValueError("Wrong partial evaluation figure order.")
+    for start in range(len(stages["with_captions"]), len(rows), args.batch_size):
+        full, masked = detector.predict(rows[start:start + args.batch_size], compare_captions=True)
+        if not args.dataset:
+            # Compare calibration against the same head at its original cutoff.
+            features = [p["image_vector"] + p["caption_vector"] for p in full]
+            base = detector.categories.predict(np.asarray(features, dtype=np.float32))
+            for prediction, tags in zip(full, base, strict=True):
+                prediction["original"] = tags
+        for stage, batch in (("with_captions", full), ("caption_masked", masked)):
+            for prediction in batch:
+                prediction.pop("caption_vector", None)
+                prediction.pop("image_vector", None)
+            stages[stage].extend(batch)
+        if args.resume:
+            write_json(partial, {"signature": signature.hexdigest(), "stages": stages})
+        print(f"Scored {len(stages['with_captions'])}/{len(rows)}", flush=True)
+    del detector
+    for stage, predictions in stages.items():
+        results[stage] = score_predictions(frame, predictions)
+    if not args.dataset:
+        positives = [(set(m), {tag for tag, _ in p["original"]})
+                     for m, p in zip(frame.modalities, stages["with_captions"], strict=True) if len(m)]
+        results["original_head_on_known_positives"] = category_metrics(*zip(*positives))
     if args.baseline:
         from methods.siglip2 import encode, predict
 
         model = joblib.load(args.baseline)
         scores, positive = predict(model, encode(frame.image_path.tolist(), args.offline, args.device))
-        results["frozen_image_only"] = binary_metrics(y, scores, positive)
+        results["frozen_image_only"] = binary_metrics(frame.is_scientific_image, scores, positive)
     write_json(args.out, results)
+    if args.resume:
+        partial.unlink(missing_ok=True)
     print(f"Evaluation metrics in {args.out}")
+
+
+def caption_frame(split):
+    labels = pd.read_parquet(BytesIO(archived(f"{split}.parquet")))
+    inputs = pd.read_parquet(BytesIO(archived("figures_manifest.parquet")),
+                             columns=["figure_id", "caption", "in_text_mentions"])
+    frame = labels.merge(inputs, on="figure_id", how="left", validate="one_to_one")
+    frame["caption"] = frame.caption.fillna("")
+    return frame
+
+
+def compare(args):
+    from methods.siglip2 import encode, fit_baseline, predict
+
+    split = VALIDATION
+    if args.text:
+        train, val = caption_frame(TRAINING), caption_frame(split)
+    else:
+        train, _ = load_prepared(prepared_file(TRAINING), TRAINING)
+        val, _ = load_prepared(prepared_file(split), split)
+    val, _ = held_out(val, split)
+    frames = pd.concat([train, val], ignore_index=True)
+    y = train.is_scientific_image.to_numpy(dtype=bool)
+    results = {"training": TRAINING, "evaluation": split, "figures": len(val)}
+    # Compare the heads without errors from the scientific-image detector.
+    train_tags = train.modalities.map(targets)
+    known = y & train_tags.map(bool).to_numpy()
+    labels = np.array([[tag in row for tag in CATEGORIES] for row in train_tags])
+    gold = val.modalities.map(targets)
+    mask = val.is_scientific_image.eq(1) & gold.map(bool)
+    frequent = CATEGORIES[labels[known].sum(axis=0).argmax()]
+    results["most_frequent_category"] = frequent
+    results["frequency_baseline"] = category_metrics(gold[mask], [{frequent}] * int(mask.sum()))
+    for name in (["bge"] if args.text else ["resnet18", "dinov2", "siglip2"]):
+        if args.text:
+            encoder = TextEncoder(args.device, offline=args.offline)
+            texts = [caption_text(row) for row in frames.itertuples()]
+            features = np.concatenate([encoder.encode(texts[i:i + args.batch_size])
+                                       for i in range(0, len(texts), args.batch_size)])
+        else:
+            features = encode(frames.image_path.tolist(), args.offline, args.device, name, args.batch_size)
+        x, held = features[:len(train)], features[len(train):]
+        fitted = fit_baseline(x, y, train.paper_id)
+        scores, predicted = predict(fitted, held)
+        results[name] = {key: fitted[key] for key in ("C", "threshold", "out_of_fold")}
+        results[name]["scientific"] = binary_metrics(val.is_scientific_image, scores, predicted)
+        head = CategoryHead(category_model(x[known], labels[known], c=0.01, dropout=0, tau=0.5))
+        # A text-only classifier has no evidence at all when the text is missing.
+        guesses = [{tag for tag, _ in row} if vector.any() else {UNKNOWN}
+                   for vector, row in zip(held[mask], head.predict(held[mask]), strict=True)]
+        results[name]["categories_on_known_positives"] = category_metrics(gold[mask], guesses)
+    if args.out:
+        write_json(args.out, results)
+    else:
+        print(json.dumps(results, indent=2))
 
 
 def prepared_file(split):
@@ -477,12 +788,22 @@ def main(argv=None):
     training = commands.add_parser("fit", help="Train and calibrate the final five-fold detector and category head")
     training.add_argument("--dataset", type=Path, default=prepared_file(TRAINING))
     training.add_argument("--out", type=Path, default=DATA / "trained_models")
+    tuning = commands.add_parser("tune", help="Reproduce the technique calibration on development positives")
+    tuning.add_argument("--models", type=Path, default=ROOT / "models")
+    tuning.add_argument("--out", type=Path)
     evaluation = commands.add_parser("evaluate", help="Evaluate held-out figures with and without captions")
-    evaluation.add_argument("--dataset", type=Path, default=prepared_file(VALIDATION))
+    evaluation.add_argument("--dataset", type=Path, help="Override the packaged test with a prepared archive split")
     evaluation.add_argument("--models", type=Path, default=ROOT / "models")
     evaluation.add_argument("--baseline", type=Path, help="Optional fitted frozen SigLIP2 checkpoint for a three-method comparison")
     evaluation.add_argument("--out", type=Path, default=DATA / "evaluation.json")
-    for command in (training, evaluation):
+    evaluation.add_argument("--resume", action="store_true", help="Save and resume a partial benchmark evaluation")
+    comparison = commands.add_parser("compare", help="Compare frozen encoders on the same validation figures")
+    comparison.add_argument("--text", action="store_true", help="Use BGE on packaged captions and mentions only")
+    comparison.add_argument("--out", type=Path, help="Optional JSON output, defaults to stdout")
+    for command in (tuning, evaluation):
+        command.add_argument("--label-version", choices=("v1", "v2"), default="v2",
+                             help="Task tables to use with the packaged benchmark")
+    for command in (training, evaluation, comparison, tuning):
         command.add_argument("--device", choices=["cpu", "cuda", "mps"])
         command.add_argument("--offline", action="store_true", help="Use only cached public encoder weights")
         command.add_argument("--batch-size", type=int, default=16)
@@ -494,7 +815,7 @@ def main(argv=None):
     elif args.batch_size < 1:
         parser.error("--batch-size must be positive")
     try:
-        {"prepare": prepare, "fit": fit, "evaluate": evaluate}[args.command](args)
+        {"prepare": prepare, "fit": fit, "tune": tune, "evaluate": evaluate, "compare": compare}[args.command](args)
     except (FileNotFoundError, ValueError) as error:
         parser.error(str(error))
 

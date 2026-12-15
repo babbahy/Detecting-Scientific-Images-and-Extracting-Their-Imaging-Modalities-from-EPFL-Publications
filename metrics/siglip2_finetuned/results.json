@@ -6,7 +6,30 @@
     "recall": 0.8955223880597015,
     "f1": 0.9090909090909091,
     "roc_auc": 0.9794029850746269,
-    "source": "4fb58c5:results/eval_final_dryrun/predictions_capdrop.parquet"
+    "source": "4fb58c5:results/eval_final_dryrun/predictions_capdrop.parquet",
+    "accuracy": 0.9281437125748503,
+    "macro_f1": 0.9248424842484249,
+    "micro_f1": 0.9281437125748503,
+    "per_class": {
+      "negative": {
+        "support": 100,
+        "true_positives": 95,
+        "false_positives": 7,
+        "false_negatives": 5,
+        "precision": 0.9313725490196079,
+        "recall": 0.95,
+        "f1": 0.9405940594059405
+      },
+      "positive": {
+        "support": 67,
+        "true_positives": 60,
+        "false_positives": 5,
+        "false_negatives": 7,
+        "precision": 0.9230769230769231,
+        "recall": 0.8955223880597015,
+        "f1": 0.9090909090909091
+      }
+    }
   },
   "setup": "The final ensemble runs with caption and mention features set to zero."
 }

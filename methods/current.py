@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+from io import BytesIO
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +15,7 @@ from scipy.special import expit
 from torch import nn
 from torch.nn.functional import normalize
 
-from categories.head import CategoryHead
+from categories.head import CategoryHead, select, caption_evidence
 
 ROOT = Path(__file__).resolve().parents[1]
 IMAGE_MODEL = "google/siglip2-so400m-patch14-384"
@@ -32,7 +33,7 @@ def verify_artifacts(directory):
     report = directory / "train_report.json"
     record = json.loads(report.read_text()).get("checkpoint_sha256") if report.is_file() else None
     if record is None:
-        frozen = json.loads((ROOT / "metrics/current/results.json").read_text())["original_checkpoint_sha256"]
+        frozen = json.loads((ROOT / "metrics/current/results.json").read_text())["release_checkpoint_sha256"]
         record = {name: frozen[f"models/{name}"] for name in ARTIFACTS}
     elif not isinstance(record, dict) or set(record) != set(ARTIFACTS):
         raise ValueError(f"Invalid checkpoint manifest in {report}")
@@ -52,7 +53,7 @@ def artifact_hashes(directory):
 
 
 def letterbox(path, size: int = 384) -> Image.Image:
-    """White square canvas of the max side, image pasted centred, bicubic resize (exactly experiments/d2/common.py)."""
+    """Centre the whole crop on a white square before bicubic resizing."""
     with Image.open(path) as source:
         im = source.convert("RGB")
     w, h = im.size
@@ -68,7 +69,8 @@ def to_tensor(im, mean=(0.5, 0.5, 0.5), std=(0.5, 0.5, 0.5)):
 
 
 def encode_prefix(rows, embedding, layers, device, dtype):
-    pixels = torch.stack([to_tensor(letterbox(ROOT / row.image_path)) for row in rows])
+    pixels = torch.stack([to_tensor(letterbox(BytesIO(row.png) if hasattr(row, "png") else ROOT / row.image_path))
+                          for row in rows])
     tokens = embedding(pixels.to(device=device, dtype=dtype))
     for layer in layers:
         tokens = layer(tokens, None)
@@ -177,12 +179,17 @@ def calibrated_scores(logits, reference, fitted):
     return probability, probability >= threshold, np.abs(calibrated - threshold_logit) <= fitted["provisional_delta"]
 
 
+def combine_evidence(scores, cues, weight):
+    """Interpolate toward a named technique only when its caption cue is present."""
+    return scores + weight * cues * (1 - scores)
+
+
 class Detector:
     def __init__(self, directory, device=None, offline=False, use_captions=True):
         from copy import deepcopy
 
         self.device = get_device(device)
-        self.dtype = torch.float16
+        self.dtype = torch.float32 if self.device.type == "cpu" else torch.float16
         self.fitted = {key: item["value"] for key, item in json.loads((directory / "fitted.json").read_text()).items()}
         self.reference, self.mixed, self.junk = (load_head(directory / f"{name}.joblib")
                                                 for name in ("frozen_ref_lr", "mixed_lr", "junk_lr"))
@@ -208,29 +215,47 @@ class Detector:
         self.frozen = frozen.eval().to(device=self.device, dtype=self.dtype)
 
     @torch.inference_mode()
-    def predict(self, rows):
+    def predict(self, rows, *, compare_captions=False):
+        """Share all six vision passes across the two text conditions during evaluation."""
         if self.text is None:
             captions = np.zeros((len(rows), 384), dtype=np.float32)
         else:
             captions = self.text.encode([caption_text(row) for row in rows])
         tokens = encode_prefix(rows, self.embedding, self.prefix, self.device, self.dtype)
         visual = self.frozen(tokens).cpu().numpy()
+        tuned = [fold.suffix(tokens) for fold in self.folds]
+        normal = self._score(rows, visual, tuned, captions)
+        if compare_captions:
+            return normal, self._score(rows, visual, tuned, np.zeros_like(captions))
+        return normal
+
+    def _score(self, rows, visual, tuned, captions):
         text = torch.from_numpy(captions).to(self.device)
-        logits = torch.stack([fold(tokens, text) for fold in self.folds], dim=1).cpu().numpy()
+        logits = torch.cat([fold.head(torch.cat((image, text), dim=1))
+                            for fold, image in zip(self.folds, tuned, strict=True)], dim=1).cpu().numpy()
         features = np.concatenate([visual, captions], axis=1)
         ref = lr_score(self.reference, features, logit=True)
         p_sci, scientific, provisional = calibrated_scores(logits, ref, self.fitted)
         p_mixed = lr_score(self.mixed, features)
         p_junk = lr_score(self.junk, visual)
-        category_rows = iter(self.categories.predict(features[scientific])) if scientific.any() else iter(())
+        scores = self.categories.probabilities(features)
+        thresholds = self.categories.threshold
+        rule = self.fitted.get("technique_calibration", {})
+        if rule:
+            has_text = captions.any(axis=1)
+            cues = caption_evidence([row.caption for row in rows]) & has_text[:, None]
+            scores = combine_evidence(scores, cues, rule["weight"])
+            thresholds = np.where(has_text, rule["with_text"], rule["without_text"])
+        category_rows = select(scores, self.categories.vocabulary, thresholds)
         result = []
         for row, p, is_sci, flag, mixed, junk, image, caption in zip(
                 rows, p_sci, scientific, provisional, p_mixed, p_junk, visual, captions):
             is_junk = (row.page == 1 and not row.caption.strip()
                        and (junk >= 0.5 or row.docling_label in {"logo", "icon", "page_thumbnail", "stamp"}))
-            labels = next(category_rows) if is_sci else []
+            labels = next(category_rows)
             result.append({"figure_id": row.figure_id, "p_sci": float(p), "pred_sci": bool(is_sci),
                            "provisional": bool(flag), "p_mixed": float(mixed),
                            "pred_mixed": bool(is_sci and mixed >= self.fitted["t_mixed"]), "is_junk": bool(is_junk),
-                           "categories": labels, "image_vector": image.tolist(), "caption_vector": caption.tolist()})
+                           "categories": labels if is_sci else [], "head_categories": labels,
+                           "image_vector": image.tolist(), "caption_vector": caption.tolist()})
         return result

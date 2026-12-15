@@ -21,7 +21,7 @@ import numpy as np
 import pandas as pd
 from PIL import Image
 
-from categories.head import CATEGORIES
+from categories.head import CATEGORIES, UNKNOWN
 from download_papers_infoscience_api import REPORT, download, find_pdfs, paper_directories, write_json
 
 ROOT = Path(__file__).resolve().parent
@@ -398,7 +398,7 @@ def publish(frame, failed, scope_inventory):
                     unnest(s.categories) AS a(item)""")
             db.execute("CREATE TABLE coverage AS SELECT * FROM coverage_counts")
             db.execute("CREATE TABLE category_names (category VARCHAR PRIMARY KEY)")
-            db.executemany("INSERT INTO category_names VALUES (?)", [(name,) for name in CATEGORIES])
+            db.executemany("INSERT INTO category_names VALUES (?)", [(name,) for name in (*CATEGORIES, UNKNOWN)])
             if db.execute("SELECT count(*) FROM figures").fetchone()[0] != len(frame):
                 raise RuntimeError("Prediction cache and figure manifest are out of sync.")
         tmp.replace(DB_PATH)
@@ -585,7 +585,7 @@ def serve_dashboard():
             selected = st.selectbox("Category", names, key="search_category")
             matches = labels[labels.category.eq(selected)][["figure_id", "score"]]
             results = matches.merge(positives, on="figure_id").head(48)
-            gallery(results, lambda row: f"Category score {row.score:.3f}")
+            gallery(results, lambda row: "Below category threshold" if selected == UNKNOWN else f"Category score {row.score:.3f}")
         else:
             column = "caption_vector" if mode == "Caption similarity" else "image_vector"
             vector = None
@@ -640,15 +640,16 @@ def serve_dashboard():
         categories = results[-1]["categories_on_validation_set_v2"]
         st.subheader("Archived model evaluation")
         st.caption(f"Validation Set v1 · {comparison[0][1]['figures']} figures")
-        metrics = {"Precision": "precision", "Recall": "recall", "F1": "f1", "ROC AUC": "roc_auc"}
+        metrics = {"Accuracy": "accuracy", "Macro-F1": "macro_f1", "Micro-F1": "micro_f1",
+                   "Precision": "precision", "Recall": "recall", "Scientific F1": "f1", "ROC AUC": "roc_auc"}
         st.dataframe(pd.DataFrame([
             {"Method": name, **{label: round(scores[key], 3) for label, key in metrics.items()}}
             for name, scores in comparison
         ]), hide_index=True)
-        st.write(f"**Testing Set v2** · F1 **{final['f1']:.3f}** for detecting scientific images.")
+        st.write(f"**Original Testing Set v2 (before duplicate removal)** · F1 **{final['f1']:.3f}** for detecting scientific images.")
         st.caption(f"The model found {final['correctly_detected']} of {final['scientific_figures']} scientific "
                    f"figures and flagged {final['false_alarms']} other figures among {final['figures']} total.")
-        st.write(f"**Imaging categories on Validation Set v2** · Micro-F1 **{categories['category_micro_f1']:.3f}**.")
+        st.write(f"**Original forced-choice categories on Validation Set v2** · Micro-F1 **{categories['category_micro_f1']:.3f}**.")
         st.caption("Micro-F1 counts correct, extra, and missed category assignments across all figures.")
 
 

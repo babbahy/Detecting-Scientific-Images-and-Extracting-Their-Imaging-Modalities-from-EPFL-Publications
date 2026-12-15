@@ -5,6 +5,7 @@ import re
 
 import numpy as np
 
+UNKNOWN = "Unknown"
 CATEGORIES = (
     "fluorescence imaging", "optical imaging", "electron microscopy", "natural images",
     "x-ray imaging", "spectroscopic imaging", "scanning probe microscopy",
@@ -14,7 +15,7 @@ CATEGORIES = (
 )
 
 
-# Original D1 map B, applied to existing annotation strings during preparation.
+# Map each annotation separately. The probe can be either electrons or X-rays in ptychography.
 ACRONYMS = {
     r"\bcryo-?em\b": "cryo electron microscopy", r"\bsem\b": "scanning electron microscopy",
     r"\btem\b": "transmission electron microscopy", r"\bstem\b": "scanning transmission electron microscopy",
@@ -37,7 +38,7 @@ ACRONYMS = {
 
 # (parent, regex on the expanded lowercase string)
 PARENTS: list[tuple[str, str]] = [
-    ("electron microscopy", r"electron micro|cryo.?electron|electron tomograph"),
+    ("electron microscopy", r"electron micro|cryo.?electron|electron tomograph|electron ptychograph"),
     ("scanning probe microscopy", r"atomic force|scanning tunnel|scanning probe|ion conductance|kelvin probe|scanning near-field|"
                                   r"near-field scanning|piezoresponse"),
     ("fluorescence imaging", r"fluoresc|confocal|calcium imaging|voltage-sensitive|gfp|two-photon|light-sheet|"
@@ -55,7 +56,7 @@ PARENTS: list[tuple[str, str]] = [
     ("magnetic resonance imaging", r"magnetic resonance imag|\bmri\b|functional mri|\bbold\b|fat fraction|b1\+ map|"
                                    r"\bt1 map|\bt2\*? ?(?:map|-weighted|weighted)|mp2rage|diffusion tensor|snr map"),
     ("magnetic resonance spectroscopy", r"magnetic resonance spectro"),
-    ("x-ray imaging", r"x-ray|ptychograph|radiograph|angiograph|computed tomography"),
+    ("x-ray imaging", r"x-ray|radiograph|angiograph|computed tomography"),
     ("diffraction patterns", r"diffraction|diffractive"),
     ("ultrasound / acoustic imaging", r"ultrasound|sonograph|echograph|acoustic imaging|photoacoustic"),
     ("optical coherence tomography", r"optical coherence"),
@@ -79,7 +80,7 @@ _COMPILED = [(n, re.compile(p)) for n, p in PARENTS]
 EXCLUDE = {
     "spectroscopic imaging": re.compile(r"magnetic resonance spectro"),
     "x-ray imaging": re.compile(r"energy-dispersive|diffraction|electron laser"),  # XRD / XFEL diffraction -> diffraction
-    "optical imaging": re.compile(r"confocal|fluoresc"),
+    "optical imaging": re.compile(r"confocal|fluoresc|x-ray"),
     "diffraction patterns": re.compile(r"diffraction tomograph"),
     "infrared imaging": re.compile(r"fourier transform infrared"),  # FTIR imaging -> spectroscopic
     "fluorescence imaging": re.compile(r"x-ray fluoresc"),
@@ -95,6 +96,8 @@ def expand(s: str) -> str:
 
 
 def parents_of(mod: str) -> set[str]:
+    if mod in CATEGORIES:
+        return {mod}
     s = expand(mod)
     out = {n for n, rx in _COMPILED if not (n in EXCLUDE and EXCLUDE[n].search(s)) and rx.search(s)}
     return out or {OTHER}
@@ -109,15 +112,22 @@ def parent_set(mods, drop_other: bool = False) -> set[str]:
     return out
 
 
+def targets(modalities):
+    """Project free-text annotations onto the outputs supported by the fitted head."""
+    return parent_set(modalities) & set(CATEGORIES)
+
+
 def select(probabilities, vocabulary, threshold):
-    """Emit the highest-scoring category and any other category above the fitted cutoff."""
+    """Abstain when no class clears the fitted cutoff. Unknown has no fitted score."""
     scores = np.asarray(probabilities)
     if scores.ndim != 2 or scores.shape[1] != len(vocabulary) or not np.isfinite(scores).all():
         raise ValueError("Invalid category scores")
-    for row in scores:
+    thresholds = np.broadcast_to(threshold, (len(scores),))
+    if not np.all((thresholds > 0) & (thresholds <= 1)) or np.any((scores < 0) | (scores > 1)):
+        raise ValueError("Expected probabilities and a cutoff in (0, 1].")
+    for row, cutoff in zip(scores, thresholds, strict=True):
         ranked = np.argsort(-row, kind="stable")
-        yield [(vocabulary[i], float(row[i])) for rank, i in enumerate(ranked)
-               if rank == 0 or row[i] >= threshold]
+        yield [(vocabulary[i], float(row[i])) for i in ranked if row[i] >= cutoff] or [(UNKNOWN, None)]
 
 
 class CategoryHead:
@@ -136,3 +146,30 @@ class CategoryHead:
 
     def predict(self, features):
         return select(self.probabilities(features), self.vocabulary, self.threshold)
+
+
+# Use specific acquisition terms in captions. Bare SEM (standard error of
+# the mean), isolated 'contrast' and generic 'imaging' are too ambiguous.
+_CAPTION_PATTERNS = {
+    "fluorescence imaging": r"fluorescen\w*|confocal|gfp|dapi|tirf|d?storm microscopy|dna.paint|light.sheet|two.photon|flim",
+    "optical imaging": r"bright[ -]?field|phase.contrast|optical micro\w*|light microscopy|dic (?:images?|microscopy)|high.speed (?:video|imaging)|second harmonic (?:generation|imaging)",
+    "electron microscopy": r"(?:cryo[ -]?)?(?:electron micro\w*|electron tomograph\w*|em maps?|em reconstruction\w*)|cryo[ -]?em|(?:hr|cryo[ -]?)?tem|(?:sem|stem) (?:micrographs?|images?)|haadf",
+    "natural images": r"camera (?:frames?|images?)|video frames?|photographs? of (?:the )?(?:animal|person|bird|scene)\w*",
+    "x-ray imaging": r"x.ray (?:tomogr\w*|images?|imaging|micro\w*|radiogr\w*)|micro[ -]?ct|computed tomography|xrf maps?",
+    "spectroscopic imaging": r"(?:raman|edx|edxs|eels|spectral|hyperspectral|photoluminescence) (?:maps?|mapping|imag\w*)",
+    "scanning probe microscopy": r"afm|atomic force microscop\w*|scanning tunneling microscop\w*|sicm|stm (?:images?|topograph\w*)",
+    "magnetic resonance imaging": r"f?mri|magnetic resonance imag\w*|t[12].?(?:weighted|maps?|mapping)|pdff maps?",
+    "gel / blot imaging": r"(?:western|northern|southern) blot\w*|immunoblot\w*|gel electrophoresis|sds.page",
+    "histology": r"histolog\w*|h\s?&\s?e|hematoxylin|immunohistochem\w*|in situ hybridization",
+    "diffraction patterns": r"diffraction (?:patterns?|images?)|saed|pacbed",
+    "infrared imaging": r"(?:infrared|thermal|ir) (?:images?|imaging|camera)|thermograph\w*",
+    "signal maps (spectrogram / eeg / seismic)": r"spectrograms?|eeg topograph\w*|seismic (?:images?|maps?|sections?)",
+    "remote sensing": r"satellite (?:images?|imagery)|landsat|sentinel.2|remote sensing|aerial (?:images?|photographs?)",
+    "astronomy": r"galax(?:y|ies)|telescope|astronomical|hubble|jwst",
+    "depth imaging": r"depth (?:maps?|imaging|images?)|lidar|range images?",
+}
+_CUES = [re.compile(r"\b(?:" + _CAPTION_PATTERNS[name] + r")\b", re.I) for name in CATEGORIES]
+
+
+def caption_evidence(captions):
+    return np.array([[bool(pattern.search(text)) for pattern in _CUES] for text in captions])

@@ -34,7 +34,12 @@ def get(session, url, **kwargs):
     if (urlsplit(url).scheme, urlsplit(url).netloc) != ("https", "infoscience.epfl.ch"):
         raise ValueError(f"Unexpected Infoscience link: {url}")
     time.sleep(0.12)
-    return session.get(url, timeout=(15, 90), **kwargs)
+    response = session.get(url, timeout=(15, 90), **kwargs)
+    if "text/html" in response.headers.get("Content-Type", "") and "Human Verification" in response.text:
+        response.close()
+        raise SystemExit("Infoscience requires human verification. Downloaded PDFs are preserved. "
+                         "Resume once API access is restored or use the original manifest and crops.")
+    return response
 
 
 def get_json(session, url, **kwargs):

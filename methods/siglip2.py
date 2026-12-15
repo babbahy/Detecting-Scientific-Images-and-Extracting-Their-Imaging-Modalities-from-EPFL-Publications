@@ -19,18 +19,42 @@ from torch.nn.functional import normalize
 
 from methods.current import ROOT, get_device, letterbox, load_vision, to_tensor
 
-CHECKPOINT = ROOT / "models" / "siglip2_image_lr.joblib"
+CHECKPOINT = ROOT / "data" / "siglip2_image_lr.joblib"
 THRESHOLD = 0.42356
 
 
 @torch.inference_mode()
-def encode(paths, offline, device=None):
+def encode(paths, offline, device=None, backbone="siglip2", batch_size=16):
+    """Frozen pooled features using the same full crop for each backbone."""
     device = get_device(device)
-    vision = load_vision(offline=offline).to(device)
+    size = 224
+    mean, std = (0.485, 0.456, 0.406), (0.229, 0.224, 0.225)
+    if backbone == "siglip2":
+        vision = load_vision(offline=offline)
+        size, mean, std = 384, (0.5,) * 3, (0.5,) * 3
+    elif backbone == "resnet18":
+        from torchvision.models import ResNet18_Weights, resnet18
+
+        weights = ResNet18_Weights.IMAGENET1K_V1
+        if offline and not (Path(torch.hub.get_dir()) / "checkpoints" / Path(weights.url).name).is_file():
+            raise FileNotFoundError("ResNet-18 weights are missing from the torch cache.")
+        vision = resnet18(weights=weights)
+        vision.fc = torch.nn.Identity()
+    elif backbone == "dinov2":
+        from transformers import AutoModel
+
+        vision = AutoModel.from_pretrained("facebook/dinov2-base",
+            revision="f9e44c814b77203eaa57a6bdbbd535f21ede1415", local_files_only=offline, use_kernels=False)
+    else:
+        raise ValueError(f"Unknown backbone {backbone}")
+    vision.eval().to(device)
     vectors = []
-    for i in range(0, len(paths), 16):
-        images = torch.stack([to_tensor(letterbox(ROOT / path)) for path in paths[i:i + 16]])
-        vectors.append(normalize(vision(images.to(device)).pooler_output.float()).cpu().numpy())
+    for i in range(0, len(paths), batch_size):
+        images = torch.stack([to_tensor(letterbox(ROOT / path, size), mean, std)
+                              for path in paths[i:i + batch_size]])
+        output = vision(images.to(device))
+        pooled = output if backbone == "resnet18" else output.pooler_output
+        vectors.append(normalize(pooled.float()).cpu().numpy())
     return np.concatenate(vectors)
 
 
