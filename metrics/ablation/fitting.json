@@ -1,0 +1,66 @@
+{
+  "c_path": {
+    "0.0003": {
+      "train_auc": 0.9778080562116163,
+      "out_of_fold_auc": 0.9674040516768494
+    },
+    "0.001": {
+      "train_auc": 0.9846083972241454,
+      "out_of_fold_auc": 0.96961850357636
+    },
+    "0.003": {
+      "train_auc": 0.9905764298589487,
+      "out_of_fold_auc": 0.969941416330468
+    },
+    "0.01": {
+      "train_auc": 0.9957463733359649,
+      "out_of_fold_auc": 0.9678917985564854
+    },
+    "0.03": {
+      "train_auc": 0.9987512382512886,
+      "out_of_fold_auc": 0.9637378434832423
+    },
+    "0.1": {
+      "train_auc": 0.9999337300442702,
+      "out_of_fold_auc": 0.9576933625891388
+    },
+    "0.3": {
+      "train_auc": 1.0,
+      "out_of_fold_auc": 0.9526625440120625
+    }
+  },
+  "learning_curve": {
+    "0.25": {
+      "train_figures": 624,
+      "technique_train_figures": 182,
+      "train_auc": 0.9994281736363184,
+      "val_auc": 0.9629059350503919,
+      "train_micro_f1": 0.9918367346938776,
+      "val_micro_f1": 0.6247288503253796
+    },
+    "0.5": {
+      "train_figures": 1300,
+      "technique_train_figures": 408,
+      "train_auc": 0.9978787479117207,
+      "val_auc": 0.9546332586786114,
+      "train_micro_f1": 0.9724264705882353,
+      "val_micro_f1": 0.642706131078224
+    },
+    "0.75": {
+      "train_figures": 1965,
+      "technique_train_figures": 642,
+      "train_auc": 0.9967316798647461,
+      "val_auc": 0.9545492721164615,
+      "train_micro_f1": 0.9623085983510011,
+      "val_micro_f1": 0.647887323943662
+    },
+    "1.0": {
+      "train_figures": 2635,
+      "technique_train_figures": 812,
+      "train_auc": 0.9946651840602698,
+      "val_auc": 0.9589305711086227,
+      "train_micro_f1": 0.9597000937207123,
+      "val_micro_f1": 0.6719681908548708
+    }
+  }
+}

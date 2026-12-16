@@ -1,0 +1,26 @@
+\begin{table}[htbp]
+  \centering
+  \caption{Validation scores (566 figures, 190 scientific), with the columns of Tables~\ref{tab:detection} and~\ref{tab:techniques}. Det.: detection. Ex.: exact match. FP: false labels. Unk.: figures with no technique. Fine-tuned: SigLIP~2 fine-tuned.}
+  \label{tab:validation}
+  \setlength{\tabcolsep}{2.5pt}
+  \begin{tabular}{lccccccc}
+    \toprule
+    & \multicolumn{2}{c}{Det.} & \multicolumn{5}{c}{Techniques} \\
+    \cmidrule(lr){2-3}\cmidrule(lr){4-8}
+    Model & F1 & AUC & Micro & Macro & Ex. & FP & Unk. \\
+    \midrule
+    Majority & 0.000 & 0.500 & 0.333 & 0.040 & 0.211 & 117 & 0 \\
+    ResNet-50, frozen & 0.773 & 0.904 & 0.494 & 0.351 & 0.258 & 105 & 34 \\
+    DINOv2-base, frozen & 0.813 & 0.934 & 0.558 & 0.380 & 0.263 & 157 & 15 \\
+    SigLIP~2, frozen & 0.842 & 0.959 & 0.651 & 0.525 & 0.332 & 116 & 20 \\
+    \quad with $C{=}0.003$ & 0.854 & 0.962 & -- & -- & -- & -- & -- \\
+    \quad with cutoff 0.6 & -- & -- & 0.656 & 0.511 & 0.400 & 81 & 33 \\
+    \quad with $w_k$ & -- & -- & 0.662 & 0.429 & 0.400 & 64 & 40 \\
+    BGE, caption only & 0.631 & 0.796 & 0.565 & 0.379 & 0.263 & 114 & 46 \\
+    SigLIP~2 frozen + BGE & 0.864 & 0.960 & 0.693 & 0.532 & 0.421 & 87 & 22 \\
+    \midrule
+    Fine-tuned $\star$ & 0.862 & 0.974 & 0.696 & 0.516 & 0.442 & 51 & 38 \\
+    Fine-tuned + BGE $\dagger$ & 0.874 & 0.972 & 0.692 & 0.469 & 0.442 & 67 & 24 \\
+    \bottomrule
+  \end{tabular}
+\end{table}

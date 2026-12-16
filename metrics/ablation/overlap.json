@@ -1,0 +1,82 @@
+{
+  "val": {
+    "papers": 104,
+    "figures": 566,
+    "in_earlier_set": {
+      "training": 30,
+      "validation": 2,
+      "testing": 0,
+      "benchmark": 6
+    },
+    "papers_in_any": 38,
+    "figures_in_any": 209
+  },
+  "test": {
+    "papers": 103,
+    "figures": 565,
+    "in_earlier_set": {
+      "training": 32,
+      "validation": 5,
+      "testing": 0,
+      "benchmark": 7
+    },
+    "papers_in_any": 44,
+    "figures_in_any": 233
+  },
+  "test_without_earlier_papers": {
+    "papers": 59,
+    "figures": 332,
+    "scientific": 94,
+    "frozen": {
+      "scientific_f1": 0.8314606741573034,
+      "scientific_roc_auc": 0.9685767924190953,
+      "technique_micro_f1": 0.5666666666666667,
+      "technique_precision": 0.5271317829457365,
+      "false_labels": 61
+    },
+    "fine_tuned": {
+      "scientific_f1": 0.8457142857142858,
+      "scientific_roc_auc": 0.9816735204720186,
+      "technique_micro_f1": 0.5911330049261084,
+      "technique_precision": 0.6521739130434783,
+      "false_labels": 32
+    },
+    "fine_tuned+bge": {
+      "scientific_f1": 0.8817204301075269,
+      "scientific_roc_auc": 0.981226533166458,
+      "technique_micro_f1": 0.624390243902439,
+      "technique_precision": 0.6808510638297872,
+      "false_labels": 30
+    },
+    "fine_tuned minus frozen": {
+      "scientific_f1": {
+        "difference": 0.014253611556982348,
+        "interval_95": [
+          -0.02948668892599077,
+          0.06211871273010114
+        ]
+      },
+      "scientific_roc_auc": {
+        "difference": 0.013096728052923279,
+        "interval_95": [
+          0.004068419033636856,
+          0.02455612453314654
+        ]
+      },
+      "technique_micro_f1": {
+        "difference": 0.024466338259441778,
+        "interval_95": [
+          -0.029358356728470307,
+          0.0748650540194097
+        ]
+      },
+      "technique_precision": {
+        "difference": 0.1250421300977418,
+        "interval_95": [
+          0.06157810067543863,
+          0.193030173030173
+        ]
+      }
+    }
+  }
+}

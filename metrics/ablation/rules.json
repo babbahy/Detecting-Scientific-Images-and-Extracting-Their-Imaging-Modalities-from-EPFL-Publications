@@ -1,0 +1,47 @@
+{
+  "docling_labels": [
+    "full_page_image",
+    "photograph",
+    "other",
+    "geographical_map",
+    "topographical_map",
+    "qr_code",
+    "table",
+    "bar_chart",
+    "scatter_plot"
+  ],
+  "val": {
+    "docling": {
+      "f1": 0.599483204134367,
+      "precision": 0.5888324873096447,
+      "recall": 0.6105263157894737,
+      "accuracy": 0.726148409893993
+    },
+    "keywords": {
+      "micro_f1": 0.5604113110539846,
+      "macro_f1": 0.4397632243609225,
+      "micro_precision": 0.7785714285714286,
+      "micro_recall": 0.43775100401606426,
+      "accuracy": 0.2894736842105263,
+      "false_positives": 31,
+      "unknown": 96
+    }
+  },
+  "test": {
+    "docling": {
+      "f1": 0.5440806045340051,
+      "precision": 0.5320197044334976,
+      "recall": 0.5567010309278351,
+      "accuracy": 0.679646017699115
+    },
+    "keywords": {
+      "micro_f1": 0.45789473684210524,
+      "macro_f1": 0.34556937851265157,
+      "micro_precision": 0.6041666666666666,
+      "micro_recall": 0.3686440677966102,
+      "accuracy": 0.19072164948453607,
+      "false_positives": 57,
+      "unknown": 102
+    }
+  }
+}

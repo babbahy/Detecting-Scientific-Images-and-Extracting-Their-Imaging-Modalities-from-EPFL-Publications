@@ -1,0 +1,549 @@
+% CS-433 Project 2 (ML4Science) report.
+% Based on the course IEEEtran template (Project 1, latex-example-paper).
+% Limit: 4 pages for the main text. Ethics section, references, acknowledgements and appendix may go beyond.
+% Build: python report/make_figures.py, then in report/: pdflatex report && bibtex report && pdflatex report && pdflatex report
+% Every number comes from metrics/results_{val,test,rare_test}.md, datasets/DATASHEET.md
+% and datasets/corpus_manifest_stats.json.
+\documentclass[10pt,conference,compsocconf]{IEEEtran}
+
+\usepackage{hyperref}
+\urlstyle{same}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+
+\input{figures/corpus_numbers} % written by make_figures.py --corpus
+\begin{document}
+\title{Detecting Scientific Images and Their Imaging Modalities\\in EPFL Publications}
+
+\author{
+  Yassine Babbah, Sami Bendourou, Ayad Farhat\\
+  \textit{School of Computer and Communication Sciences, EPFL, Switzerland}\\
+  \textit{Hosting lab: EPFL Center for Imaging}
+}
+
+\maketitle
+
+% ---------------------------------------------------------------------------
+\begin{abstract}
+  More than 30,000 scientific publications by EPFL researchers are available on the Infoscience platform. The EPFL Center for Imaging is interested in analysing the scientific figures in these papers. A scientific image is an image made by a scientific instrument, as opposed to a plot or a diagram. Our goal is to find the scientific images in EPFL papers and to name their modality among 16 imaging techniques. We download the papers of a subset of EPFL labs that do imaging, extract their figures and captions with Docling, and construct a dataset of 3,766 figures labelled with large language models (LLMs). On this paper-disjoint dataset we compare frozen image encoders with a linear classifier, then fine-tune the last four blocks of the best one, SigLIP~2. On unseen papers it detects scientific images with F1 0.899 (0.890 for the best frozen classifier, 0.755 for ResNet-50) and ROC AUC 0.983; only the AUC gain of fine-tuning is reliable. For the modality, milder class weights alone remove 44\% of false-positive labels; fine-tuning adds a reliable gain only on validation. A dashboard lets the Center for Imaging browse these images by lab and technique.
+\end{abstract}
+
+% ---------------------------------------------------------------------------
+\section{Introduction}
+\label{sec:intro}
+
+The EPFL Center for Imaging, our hosting lab, wants to know which EPFL labs use which imaging
+techniques. In their papers, about two thirds of figures are plots, schematics or renders, so we
+study two tasks: \textbf{detection}, whether a figure contains an image \emph{acquired} by an
+instrument, and \textbf{technique classification}, which of 16 techniques produced it. The label
+depends on how pixels were made, not on what they show: a simulated micrograph is negative; a
+micrograph panel among plots, as in 66--80\% of positives, is positive.
+
+Figure datasets exist for document figure types~\cite{jobin2019docfigure} and biomedical modalities~\cite{herrera2016imageclef,lin2023pmcclip,zhang2023biomedclip}, not for techniques such as scanning probe microscopy or
+diffraction. We downloaded papers of a subset of EPFL labs that do imaging from
+\mbox{Infoscience}, extracted figures, captions and citing sentences with
+\mbox{Docling}~\cite{auer2024docling}, removed icons and near-duplicates, and labelled a sample of
+3,766 figures with two language models following our written rubric, with adjudication.
+
+Among frozen image encoders with a linear classifier, SigLIP~2 is best. But it was trained to
+match images with text, not to separate acquired from generated images, and with class-balanced
+weights it assigns too many techniques. We therefore fine-tune its last four blocks and use milder class weights, and separate the two effects. On unseen papers, fine-tuning reliably raises ROC AUC and the milder weights remove 44\% of false technique labels; the detection F1 gain, like that of adding captions, is within noise. The models feed
+a dashboard of scientific images by lab and technique.
+
+% ---------------------------------------------------------------------------
+\section{Data}
+\label{sec:data}
+
+\subsection{Corpus, sample and splits}
+We targeted 43 EPFL units that do imaging. On Infoscience, 38 of them have publications, 5,269 in total; 5,204 have a PDF and Docling~\cite{auer2024docling} converted 5,056. Docling returns
+each figure as an image crop with its caption; we add up to eight sentences that cite the figure
+(``mentions''). Of 90,505 figures, we drop those with a side under 100 pixels (icons) and
+near-duplicates found in three or more papers (publisher artwork), and keep at most 10 per paper,
+captioned ones first. This leaves 34,305 figures from 4,973 papers.
+
+\begin{table}[tbp]
+  \centering
+  \caption{Dataset per split. Splits share no paper. Scientific figures contain an acquired
+  image; mixed ones also contain a plot or drawing.}
+  \label{tab:data}
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{lrrrrr}
+    \toprule
+    Split & Figures & Papers & Labs & Scientific & Mixed \\
+    \midrule
+    Train            & 2635 & 327 & 38 & 812 & 533 \\
+    \quad + rare-technique figures & 110 & 86 & 23 & 110 & 56 \\
+    Validation       &  566 & 104 & 37 & 190 & 141 \\
+    Test             &  565 & 103 & 37 & 194 & 155 \\
+    Rare-technique test &   68 &  60 & 19 &  68 & 38 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Rather than label them all with language models, we label a sample and train a model that runs locally on every publication. Per lab, we keep all papers if there are at most 15; otherwise we sort them by year, cut them into 15 equal blocks and draw one per block (seed 42), so no lab dominates. After near-duplicate removal, 3,766
+figures from 534 papers remain (Table~\ref{tab:data}). Figures of a paper are related, so we
+split by paper: each lab with at least three sampled papers has one in every split, and the other
+papers are assigned so that figures divide 70/15/15. Near-duplicates across splits are removed
+after labelling (Appendix~\ref{app:repro}).
+
+Eight techniques have fewer than 40 sampled training figures. We searched captions and mentions
+of unsampled papers for their keywords, labelled a selection of hits as below and added
+positives, rarest technique first, up to 40 per technique: 110 figures, used only to train the
+technique classifier. Hits from other papers form a 68-figure \emph{rare-technique test set},
+reported separately as the search favours figures whose text names the technique.
+
+\subsection{Labels}
+Two language models label the figures with one written rubric
+(released with the code). It defines an acquired image, eight families of hard negatives (e.g.\
+simulations, 3D renders, equipment photos) and the 16 techniques (Table~\ref{tab:pertech}) with their confusable
+neighbours; acquired images outside the 16, such as PET, are scientific with no technique. It
+was frozen after a 50-figure pilot with full agreement, on easy figures.
+
+Claude Haiku labelled every figure, one per request, from image, caption and mentions. Claude
+Opus labelled all validation, test and rare-test figures blind; a third Opus pass, shown both
+unattributed answers, settled the 31 validation and 35 test figures where any field differed. On
+detection, Cohen's $\kappa$~\cite{cohen1960kappa} between the blind labels is 0.929 on
+validation and 0.945 on test; per technique, their test F1 is at least 0.85 wherever there are
+four or more figures, except diffraction (0.80). In training, Opus re-checked all 824 Haiku
+positives (14 removed) and 90 random negatives (2 added), so an estimated 38 of the 1,721
+unchecked negatives are missed positives (95\% interval 11 to 133). A team member reviewed 67 validation figures with the model labels shown and changed none; as this check was not blind, scores measure agreement with model labels, not with experts.
+
+\subsection{Exploratory analysis}
+The scientific share is about a third in every split (Table~\ref{tab:data}) but varies from
+5\% to 65\% across labs with at least 50 sampled figures. Docling's own picture labels cannot replace a detector (test F1 0.544 as a rule; Appendix~\ref{app:extra}): of the 1,196 scientific figures, it tags 175 as photographs and 253 as line charts.
+About one figure in seven has neither caption nor mentions and must be judged from the image.
+Most scientific figures have one technique (157 of 194 on test) and 36 several, so each
+technique is a separate binary label. Five techniques have at most four test figures and three
+none (Table~\ref{tab:pertech}); per-technique test scores are meaningful only for the eight most
+frequent.
+
+% ---------------------------------------------------------------------------
+\section{Models and Methods}
+\label{sec:methods}
+
+\subsection{Inputs and frozen baselines}
+Each figure crop is centred on a white square, resized with bicubic
+interpolation to the encoder's input size and normalised with the encoder's own statistics; no
+augmentation is used. The text of a figure is its caption followed by its in-text mentions,
+truncated to 256 tokens and embedded by the frozen BGE-small-en-v1.5 text encoder~\cite{xiao2023bge} (384
+dimensions); a figure without text gets a zero vector.
+
+We compare three frozen image encoders that differ in pretraining, size and input resolution: ResNet-50~\cite{he2016resnet}
+(supervised on ImageNet, torchvision V2 weights, 224 pixels), DINOv2-base~\cite{oquab2023dinov2}
+(self-supervised, 224 pixels) and SigLIP~2 so400m/14~\cite{tschannen2025siglip2} (image--text
+contrastive, 384 pixels), each giving one pooled vector per figure. We also test BGE on the text
+alone and the concatenation of SigLIP~2 and BGE vectors. Every vector is scaled to unit $L_2$ norm,
+standardised and fed to an $L_2$-regularised logistic regression
+(scikit-learn~\cite{pedregosa2011sklearn}). For detection, $C\in\{0.01,0.03,0.1\}$ is chosen by
+out-of-fold ROC AUC and the cutoff by out-of-fold F1, over five folds of the training set grouped by
+paper and stratified by label (seed 0); the model is then refitted on all training figures.
+$C=0.01$, the smallest value tried, always won (Section~\ref{sec:results}-B checks a wider grid). For techniques, one class-balanced logistic
+regression per technique ($C=0.01$, cutoff 0.5) is fitted on the 922 scientific training figures; a
+figure with no technique above the cutoff is ``Unknown''. The majority baseline predicts ``not
+scientific'' and the most frequent technique (fluorescence).
+
+\subsection{Partial fine-tuning of SigLIP~2}
+Frozen SigLIP~2, the best image encoder on validation, has two specific weaknesses. (i) The encoder was
+trained to match images with text, not to separate acquired from generated images. (ii) Class
+balancing weighs a positive $n^-_k/n^+_k$ times more than a negative (training figures without and
+with technique $k$), from 2.5 for fluorescence to 83 for remote sensing; this pushes each classifier
+towards ``yes'', so figures get too many techniques, crediting labs with techniques they do not use.
+We therefore adapt the last layers of the encoder to our labels, and use the milder weight
+$w_k=\mathrm{clip}(\sqrt{n^-_k/n^+_k},1,5)$, between 1.6 and 5. Fix (i) should raise detection ROC
+AUC, fix (ii) reduce false technique labels. With under 1,000 positives per task, we freeze the first 23 of the
+27 transformer blocks, whose output is cached, and train the last four blocks, the final layer norm,
+the attention-pooling head and a linear output layer on the $L_2$-normalised pooled vector.
+
+We train two separate models because the tasks use different figures: detection on all 2,635
+training figures with binary cross-entropy, and techniques on the 922 scientific ones with one
+sigmoid output per technique and positive-class weight $w_k$. The output layer is initialised from a
+logistic regression on the same figures' frozen features ($C=0.01$; unweighted for detection, $w_k$
+for techniques). We train for one epoch (about 132 and 47 steps) with AdamW~\cite{loshchilov2019adamw} in PyTorch~\cite{paszke2019pytorch}, batch size 16, weight decay 0.05 on the encoder layers and none on the output layer, and a one-cycle schedule (Appendix~\ref{app:repro}) peaking at $10^{-3}$ for the output layer and $2\times10^{-5}$ for the encoder. These values and the frozen depth come from experiments on an earlier label set that contains 44 of our 103 test papers (32 in its training set); none was tuned on our splits, and without these papers the conclusions of Section~\ref{sec:results}-B hold (Appendix~\ref{app:extra}). To separate fine-tuning from the weights, we also score frozen SigLIP~2 with $w_k$: the logistic regressions that initialise the output layer, refitted on all training figures, with the cutoff chosen out of fold (0.5).
+
+\textbf{Out-of-fold fitting.} Each model is trained five times, once without each baseline fold
+(seed = fold index); the papers of rare-technique figures are spread over the folds. The held-out
+predictions of the five runs cover the training set and are used to fit, without validation data, a
+Platt scaling~\cite{platt1999probabilistic} of the detection logit, the detection cutoff (0.506,
+best F1) and the technique cutoff (0.5, best micro-F1 in $\{0.3,0.4,\dots,0.7\}$, without
+rare-technique figures). At inference the logits of the five models are averaged and thresholded.
+
+\textbf{Caption fusion.} To measure what captions add without changing the image model, we fuse
+scores. Per output, a logistic regression on BGE vectors ($C=0.01$) gives a text logit, and a second
+one ($C=1$) combines the image logit, the text logit (zero without text) and a has-text indicator,
+both weighted as above and fitted out of fold; the cutoffs are re-chosen (0.331 and 0.6).
+
+\subsection{Evaluation}
+For detection we report accuracy, precision, recall and F1 of the scientific class, and the area under the ROC curve (ROC AUC).
+Techniques are scored on the truly scientific figures, so the two tasks are measured separately: micro-F1 over all
+figure--technique decisions, macro-F1 over the techniques present in the split, and exact match (all
+16 decisions correct). Intervals are 95\% percentile intervals from 1,000 bootstrap resamples of
+held-out papers; two models are compared by a paired bootstrap on the same resamples. Validation chose the encoder. The other models were scored once on test; the checks of Section~\ref{sec:results}-B ($w_k$, cutoff, C grid, single models) and the dashboard's caption choice came after.
+
+% ---------------------------------------------------------------------------
+\section{Results}
+\label{sec:results}
+
+\begin{table}[tbp]
+  \centering
+  \caption{Detection on the test split (565 figures, 194 scientific). P, R and F1: scientific
+  class; 95\% intervals over papers are about $\pm$0.04--0.07 (F1) and $\pm$0.01--0.04 (AUC).
+  Best in bold. $C{=}0.003$: wider grid, checked after test. $\star$~Our image-only model, fixed before test. $\dagger$~Dashboard model, chosen after test.}
+  \label{tab:detection}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lccccc}
+    \toprule
+    Model & Acc. & P & R & F1 & AUC \\
+    \midrule
+    Majority class              & 0.657 & --    & 0.000 & 0.000 & 0.500 \\
+    ResNet-50, frozen           & 0.823 & 0.720 & 0.794 & 0.755 & 0.910 \\
+    DINOv2-base, frozen         & 0.880 & 0.809 & 0.851 & 0.829 & 0.957 \\
+    SigLIP~2, frozen            & 0.917 & 0.897 & 0.856 & 0.876 & 0.973 \\
+    SigLIP~2, frozen, $C{=}0.003$ & 0.920 & 0.847 & \textbf{0.938} & 0.890 & 0.977 \\
+    BGE, caption only           & 0.717 & 0.557 & 0.856 & 0.675 & 0.859 \\
+    SigLIP~2 frozen + BGE       & 0.912 & 0.860 & 0.887 & 0.873 & 0.973 \\
+    \midrule
+    SigLIP~2 fine-tuned $\star$ & 0.933 & \textbf{0.929} & 0.871 & 0.899 & 0.983 \\
+    SigLIP~2 fine-tuned + BGE $\dagger$ & \textbf{0.936} & 0.899 & 0.918 & \textbf{0.908} & \textbf{0.984} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[tbp]
+  \centering
+  \caption{Techniques on the 194 scientific test figures. Micro-F1 pools all figure--technique
+  decisions; 95\% intervals are about $\pm$0.07 (micro) and $\pm$0.10 (macro). FP: false
+  labels. Unk.: figures with no technique. Cutoff 0.6 and $w_k$ (milder class weights) were checked after test. Best in bold.}
+  \label{tab:techniques}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lccccc}
+    \toprule
+    & \multicolumn{2}{c}{F1} & & & \\
+    \cmidrule(lr){2-3}
+    Model & Micro & Macro & Exact & FP & Unk. \\
+    \midrule
+    Most frequent technique     & 0.326 & 0.041 & 0.247 & 124 & 0 \\
+    ResNet-50, frozen           & 0.445 & 0.336 & 0.222 & 124 & 37 \\
+    DINOv2-base, frozen         & 0.496 & 0.375 & 0.247 & 179 & 14 \\
+        SigLIP~2, frozen            & 0.599 & 0.500 & 0.345 & 122 & 21 \\
+    SigLIP~2, frozen, cutoff 0.6 & 0.611 & 0.532 & 0.371 &  82 & 35 \\
+    SigLIP~2, frozen, $w_k$     & 0.618 & 0.531 & 0.387 &  68 & 40 \\
+    BGE, caption only           & 0.530 & 0.427 & 0.227 & 152 & 34 \\
+    SigLIP~2 frozen + BGE       & 0.634 & \textbf{0.542} & 0.397 &  96 & 27 \\
+    \midrule
+    SigLIP~2 fine-tuned $\star$ & 0.619 & 0.522 & 0.402 &  63 & 40 \\
+    SigLIP~2 fine-tuned + BGE $\dagger$ & \textbf{0.662} & 0.528 & \textbf{0.485} & \textbf{57} & 34 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[tbp]
+  \centering
+  \caption{Paired differences, later minus earlier model, with 95\% intervals over papers; bold if the interval excludes zero. Rare: rare-technique test set. For techniques the first column changes features and class weights together; Section~\ref{sec:results}-B separates them.}
+  \label{tab:paired}
+  \footnotesize
+  \setlength{\tabcolsep}{1.8pt}
+  \begin{tabular}{llcc}
+    \toprule
+    & & Fine-tuned & Fine-tuned + BGE \\
+    & & $-$ frozen & $-$ fine-tuned \\
+    \midrule
+    Detection & Val.\ & $+0.020\,[-0.006, +0.045]$ & $+0.012\,[-0.012, +0.040]$ \\
+    F1        & Test  & $+0.023\,[-0.000, +0.051]$ & $+0.009\,[-0.015, +0.032]$ \\
+    \addlinespace
+    Detection & Val.\ & $\mathbf{+0.015}\,[+0.009, +0.023]$ & $-0.002\,[-0.006, +0.001]$ \\
+    AUC       & Test  & $\mathbf{+0.010}\,[+0.004, +0.017]$ & $+0.001\,[-0.002, +0.003]$ \\
+    \addlinespace
+    Technique & Val.\ & $\mathbf{+0.156}\,[+0.116, +0.202]$ & $-0.045\,[-0.102, +0.003]$ \\
+    precision & Test  & $\mathbf{+0.124}\,[+0.082, +0.166]$ & $+0.038\,[-0.028, +0.102]$ \\
+              & Rare  & $\mathbf{+0.109}\,[+0.049, +0.170]$ & $-0.010\,[-0.080, +0.068]$ \\
+    \addlinespace
+    Technique & Val.\ & $\mathbf{+0.045}\,[+0.011, +0.078]$ & $-0.004\,[-0.042, +0.032]$ \\
+    micro-F1  & Test  & $+0.020\,[-0.017, +0.054]$ & $+0.043\,[-0.010, +0.096]$ \\
+              & Rare  & $-0.022\,[-0.071, +0.022]$ & $\mathbf{+0.154}\,[+0.096, +0.226]$ \\
+    \addlinespace
+    Exact     & Val.\ & $\mathbf{+0.111}\,[+0.056, +0.178]$ & $\phantom{+}0.000\,[-0.067, +0.068]$ \\
+    match     & Test  & $\mathbf{+0.057}\,[+0.005, +0.110]$ & $\mathbf{+0.082}\,[+0.012, +0.150]$ \\
+              & Rare  & $-0.044\,[-0.145, +0.044]$ & $\mathbf{+0.221}\,[+0.086, +0.362]$ \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Frozen baselines}
+Frozen image encoders rank in the same order on both tasks and both held-out splits
+(Tables~\ref{tab:detection} and~\ref{tab:techniques} give the test scores): ResNet-50, DINOv2,
+then SigLIP~2. SigLIP~2 leads ResNet-50 with non-overlapping intervals (detection F1 0.876 $[0.831,
+0.915]$ against 0.755 $[0.693, 0.813]$; technique micro-F1 0.599 $[0.532, 0.663]$ against 0.445); over DINOv2, its paired gain excludes zero for ROC AUC and techniques on both splits (test micro-F1 $+0.102\,[+0.051, +0.154]$). Captions alone detect poorly (F1 0.675) but rival DINOv2 on techniques (micro-F1 0.530 against 0.496).  
+
+\subsection{Fine-tuning}
+Fine-tuning raises detection ROC AUC on both held-out splits (Table~\ref{tab:paired}), so it ranks
+figures better. The detection classifier is unweighted, each fold model alone beats the frozen one (test AUC 0.978--0.983), and the gain holds against the frozen model with a wider C grid ($+0.006\,[+0.001, +0.012]$). Its detection F1 gain is similar on both splits ($+0.020$, $+0.023$), but the intervals reach zero, and over the wider-grid frozen model (test F1 0.890) it is $+0.009\,[-0.018, +0.040]$.
+
+For techniques, the fine-tuned model halves the false labels on all three held-out sets (116 to 51 on validation, 122 to 63 on test, 37 to 18 on rare techniques; Table~\ref{tab:techniques}), at a
+cost in recall (0.648 to 0.568 on test) and abstention (40 figures against 21). On validation the weights alone also lower macro-F1 (0.525 to 0.429; Table~\ref{tab:validation}). The milder weights
+do most of this without fine-tuning: frozen SigLIP~2 with $w_k$ already has 64, 68 and 24 false
+labels, and its precision gain over the balanced weights excludes zero on all three sets (test
+$+0.110\,[+0.079, +0.145]$); tuning the balanced model's cutoff instead (0.6, out of fold) gives a similar micro-F1 but leaves 81 and 82. Fine-tuning then adds a reliable gain on validation only (micro-F1 $+0.033\,[+0.006, +0.058]$; test $+0.001$). Against SigLIP~2 frozen + BGE, the strongest technique baseline, the fine-tuned model has a similar micro-F1 and higher precision, reliably in pairs (test $+0.064\,[+0.007, +0.117]$; 63 against 96 false labels).
+
+Out-of-fold training scores match validation (detection F1 0.874 against 0.862, technique micro-F1 0.694 against 0.696), so the cutoffs transfer.
+
+\subsection{Captions}
+Captions bring no reliable detection gain (Table~\ref{tab:paired}). For techniques their effect is
+inconsistent: they raise frozen validation micro-F1 (0.651 to 0.693), but with the fine-tuned model
+micro-F1 does not move on validation ($-0.004$) and rises within noise on test ($+0.043$); and captions add false labels on validation (51 to 67). The rare-set gain ($+0.154$) reflects that set's keyword-based selection. The dashboard uses
+$\dagger$ for both tasks, a choice made after seeing test that validation did not support, so its test scores are optimistic.
+
+\subsection{Where the models fail}
+
+\begin{figure}[tbp]
+  \centering
+  \input{figures/per_technique.tex}
+  \caption{Missed and false technique labels on the 194 scientific test figures, per technique
+  (test count), eight rarest pooled; totals 83, 100, 102 missed and 122, 68, 63 false. The milder weights alone remove 54 of the 59 false labels that fine-tuning removes.}
+  \label{fig:pertech}
+\end{figure}
+
+Figure~\ref{fig:pertech} shows where technique errors occur. Optical imaging accounts for the most
+(46 of the fine-tuned model's 165; F1 0.41): the model misses 32 of the 48 optical figures,
+abstaining on 13 and answering fluorescence on 9 (4 correctly), and 9 of its 14
+false optical labels fall on fluorescence figures. 
+On the rare-technique set fine-tuning does not raise micro-F1 ($-0.022$): the fine-tuned model
+abstains more (12 figures against 4) and misses 10 of 15 diffraction figures, against 3.
+
+For detection, 24 of the 25 scientific test figures missed by the fine-tuned model are mixed
+figures, where the image is one panel among plots (recall 0.974 on 39 image-only figures, 0.845 on
+155 mixed ones). On validation the gap is smaller (0.878 against 0.823), so mixed figures, seen in a single $384\times384$ view, are a plausible but unconfirmed cause.
+
+% ---------------------------------------------------------------------------
+\section{Discussion}
+\label{sec:discussion}
+
+Pixels mostly show whether a figure is acquired, while captions often name the instrument, even
+for plots: captions alone detect poorly but help name techniques (a gain the labels, made with captions, may inflate). Fine-tuning reliably raised AUC and frozen detection did not improve with more training papers (Appendix~\ref{app:extra}), so frozen features limited detection, but F1 gained little: most test
+misses are mixed figures, where each panel gets few pixels. For techniques, balanced weights at cutoff 0.5, not frozen features, caused the over-prediction; milder weights curb it more than a stricter cutoff. The encoder ranking mixes pretraining, size and resolution.
+
+\textbf{For the Center for Imaging.} On the \corpusFigures{} corpus figures it finds \corpusScientificShare\% scientific images, in \corpusPaperShare\% of papers (Fig.~\ref{fig:corpus}); it can point to which labs use which technique, not measure how much. Its test scores are optimistic and its labels were not checked blindly by experts (Sections~\ref{sec:data}-B, \ref{sec:results}-C). Images in multi-panel figures are likely under-counted, and technique labels are least reliable for optical imaging and rare techniques.
+
+% ---------------------------------------------------------------------------
+\section{Conclusion}
+\label{sec:conclusion}
+
+We built a paper-disjoint, LLM-labelled set of 3,766 EPFL figures and a dashboard on our models.
+The encoder matters most (SigLIP~2 beats ResNet-50 by 0.12 detection F1). Fine-tuning reliably
+improves ranking but not F1; milder class weights remove most false technique labels; the caption
+gain is unproven. Next steps are blind human test labels and panel-level processing of mixed figures~\cite{tsutsui2017compound}.
+
+
+\clearpage % keeps the Ethics section (outside the page limit) at the top of page 5
+
+% ---------------------------------------------------------------------------
+% Not counted in the 4-page limit (200--400 words).
+\section*{Ethical Risks}
+\label{sec:ethics}
+
+The main risk is that the dashboard \textbf{misrepresents which imaging techniques a lab uses}.
+Its users, Center for Imaging staff, may rely on it to choose which labs to contact or to report
+on imaging at EPFL. The labs and their researchers are indirect stakeholders: they did not
+choose to be indexed and cannot correct their entry. A wrong profile can hide a lab's expertise
+or credit it with a technique it does not use, harming its reputation and opportunities.
+Severity is moderate: the tool is exploratory, the papers carry no personal data beyond author names, and each label can be checked against its figure. Likelihood is high, and
+errors are systematic, so they do not average out over a lab's figures. With the dashboard's model on test, 10\% of detected figures are not scientific and, behind the detector, one assigned technique in three is wrong; only 11 of 48 optical images are recognised; recall drops from 1.00 to 0.90 when the image is one panel among plots; and remote sensing and
+astronomy have too few figures to be learned. Labs using optical imaging or rare techniques
+are the most exposed, and people tend to over-trust automated
+output~\cite{parasuraman1997automation}.
+
+We assessed the risk with the bias sources of Suresh and Guttag~\cite{suresh2021framework}:
+representation bias (per-technique errors, Figure~\ref{fig:pertech}, Table~\ref{tab:pertech}),
+measurement bias (agreement of the two labelling models) and deployment bias (an exploration
+tool used to judge labs). The dashboard therefore keeps scores: the user sets a
+``confidence'' threshold on the calibrated detection probability and a ``strictness''
+threshold on the technique scores (uncalibrated), and sees
+next to each slider the validation precision and recall at that threshold, because stated
+accuracy shapes how much users trust a model~\cite{yin2019accuracy}. Figures with no technique
+above the strictness threshold are shown as ``Unknown'', and techniques with too little data are flagged as
+unreliable. Milder class weights and fine-tuning also cut false technique labels (122 to 63 on test). Thumbnails are for internal use; figures keep their papers' licences. Two barriers remain. With about five scientific test figures per lab, we could measure
+error per technique but not per lab. And labels were checked by a person only for 67 figures, not blindly, so every error rate measures agreement with language models that may share
+blind spots. Until a human-reviewed test set exists, the dashboard should be used to find
+figures, not to judge labs.
+
+\section*{Acknowledgements}
+We thank the EPFL Center for Imaging for proposing and hosting this project and for their
+guidance.
+
+\bibliographystyle{IEEEtran}
+\bibliography{literature}
+
+% ---------------------------------------------------------------------------
+\appendices
+
+\section{Use of AI Tools}
+\label{app:ai}
+We used AI tools in three ways. (1) \emph{Labelling}: every figure label was produced by Claude
+Haiku and Claude Opus (Anthropic), one figure per request, following our written rubric
+(Section~\ref{sec:data}). This is part of the method; the agreement between the two models is measured there. We
+did not record the exact model versions, so the labelling cannot be repeated exactly; the rubric
+is released with the code. (2) \emph{Research and code}: early in the project, AI agents run
+with Claude Code searched related work and prototyped and critiqued several candidate
+approaches, which informed the present design. Claude Code also wrote much of the
+data-preparation, training, evaluation and dashboard code and ran the experiments under our
+direction. We set the goals and the main design decisions (labelling protocol, paper-level
+splits, a test split scored once), reviewed the code and checked the results against the output
+files. (3) \emph{Writing}: Claude Code drafted this report, including the Ethical Risks section,
+from our result files and criticised it against the grading criteria; we edited it and verified
+the text and every number. The authors take full responsibility for the content.
+
+\section{Reproducibility Details}
+\label{app:repro}
+
+\textbf{Code.} \href{https://github.com/babbahy/Detecting-Scientific-Images-and-Extracting-Their-Imaging-Modalities-from-EPFL-Publications}{github.com/babbahy/\allowbreak
+Detecting-Scientific-Images-\allowbreak and-Extracting-Their-\allowbreak
+Imaging-Modalities-\allowbreak from-EPFL-Publications}. Its README gives the commands that reproduce
+every table and figure from the released dataset and model weights.
+
+\textbf{Near-duplicates.} Figures are compared by 64-bit perceptual hash (ImageHash~\cite{buchner2025imagehash}). Within the sample we
+drop figures at Hamming distance $\le4$ of another (30 figures). After labelling we drop figures at
+distance $\le8$ of a figure in another split (4 training figures and 7 rare-technique candidates),
+keeping the evaluation figure; these
+come from the same work published twice, for example as a thesis and as an article. One validation
+paper is another version of a pilot paper used when writing the rubric.
+
+\textbf{Sources of numbers.} Corpus counts are in \emph{datasets/corpus\_manifest\_stats.json} (5,442 lab--publication pairs) and \emph{datasets/corpus\_publication\_counts.json} (5,269 and 5,056 unique publications),
+dataset counts and annotator agreement in \emph{datasets/DATASHEET.md}, and all scores in the \emph{metrics} folder of the repository, which also holds the validation tables, every baseline per technique and the checks of Section~\ref{sec:results}-B (\emph{ablation.py}); Table~\ref{tab:validation} is written by \emph{report/validation\_table.py}. The dashboard (\emph{dashboard.py}, built with Streamlit~\cite{streamlit2025}) reads the scores of all corpus figures written by \emph{score\_corpus.py}, which reproduces the saved validation predictions of the fine-tuned + BGE model. The descriptive and error-analysis counts of Sections~\ref{sec:data} and~\ref{sec:results} and the error rates of the Ethical Risks section are recomputed by \emph{report/descriptive\_counts.py}.
+
+\textbf{Selected settings.} Table~\ref{tab:settings} lists the values selected on out-of-fold
+predictions. Fold assignment uses scikit-learn's StratifiedGroupKFold (5 folds, shuffled, seed 0) on
+the detection training set; the 86 papers of rare-technique figures, which are not in that set, are
+shuffled (seed 0) and dealt to the five folds in turn. Bootstrap resampling uses seed 0. Platt
+scaling ($a=0.688$, $b=-0.235$ on the logit), cutoffs and the caption fusion are fitted on the
+out-of-fold logits of single models and applied to the mean logit of the five.
+
+\textbf{Encoders and features.} Weights are torchvision's ResNet-50 \emph{IMAGENET1K\_V2} and the
+Hugging Face Transformers~\cite{wolf2020transformers} checkpoints \emph{facebook/dinov2-base}, \emph{google/siglip2-so400m-patch14-384} and
+\emph{BAAI/bge-small-en-v1.5}, at the revisions pinned in the code. The pooled vectors are
+ResNet-50's global average (2,048 dimensions), DINOv2's class token (768), the output of SigLIP~2's
+attention-pooling head (1,152) and BGE's first token (384). ResNet-50 and DINOv2 inputs use the
+ImageNet mean and standard deviation; SigLIP~2 maps pixels to $[-1,1]$. Logistic regressions use
+scikit-learn's default L-BFGS solver. The caption-only technique classifier abstains on figures
+without text.
+
+\textbf{Fine-tuning details.} The outputs of the 23 frozen blocks are cached in half precision;
+training runs in single precision. The schedule is PyTorch's OneCycleLR with twice the number of
+steps of one epoch, \emph{pct\_start} 0.1 and default settings otherwise: the rate starts at 1/25 of
+the peak, peaks after 20\% of the epoch that is run and has decayed to 59\% of the peak when
+training stops, while Adam's $\beta_1$ falls from 0.95 to 0.85 at the peak and has risen to 0.89 at
+the end ($\beta_2=0.999$, $\epsilon=10^{-8}$). Weight decay applies to every trained encoder
+parameter, normalisation and bias terms included. A fold trains on about 2,100 detection figures
+(132--133 steps) or 730--740 technique figures (46--47 steps), in an order shuffled with the fold's
+seed; $w_k$ is computed on the fold's training figures (on all training figures for the caption and
+fusion models). The initial output layer is the standardised logistic regression rewritten in terms
+of the raw pooled vector. Fine-tuned weights are stored in half precision. In the caption fusion the
+detection image logit is the Platt-scaled one, the text models are refitted on all training figures
+to score held-out figures, the fusion inputs are not standardised, and an output with fewer than
+three training positives would keep its image score (none has).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Settings selected on out-of-fold training predictions for the detection task.}
+  \label{tab:settings}
+  \begin{tabular}{lcc}
+    \toprule
+    Model & $C$ & Cutoff \\
+    \midrule
+    ResNet-50, frozen       & 0.01 & 0.293 \\
+    DINOv2-base, frozen     & 0.01 & 0.282 \\
+    SigLIP~2, frozen        & 0.01 & 0.457 \\
+    BGE, caption only       & 0.01 & 0.280 \\
+    SigLIP~2 frozen + BGE   & 0.01 & 0.354 \\
+    SigLIP~2 fine-tuned     & --   & 0.506 \\
+    SigLIP~2 fine-tuned + BGE & -- & 0.331 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{Additional Results}
+\label{app:extra}
+
+Table~\ref{tab:validation} gives the validation scores of every model. They rank the frozen
+encoders as on test; unlike on test, the caption variant $\dagger$ is not better than the
+image-only model $\star$ on techniques (macro-F1 0.469 against 0.516, 67 against 51 false labels).
+\textbf{Baselines without learning.} Taking as scientific the figures whose Docling label is among
+those chosen on training figures for F1 (full-page image, photograph, other, maps, QR code, table, bar and scatter chart) gives test F1 0.544 (precision 0.532, recall 0.557). Caption keywords written from the
+rubric (e.g.\ ``confocal'', ``SEM'', ``AFM''; \emph{ablation.py --rules}) give technique
+micro-F1 0.458 on test (precision 0.604) but name no technique for 102 of the 194 figures.
+
+\textbf{Added rare-technique figures.} Without the 110 added training figures, frozen SigLIP~2
+makes fewer false labels on validation and test (85 against 116 and 102 against 122, balanced
+weights; micro-F1 0.672 and 0.615 against 0.651 and 0.599) but loses most rare techniques (rare-set
+micro-F1 0.484 against 0.642). The added figures raise the frequency of rare techniques in
+training, a shift we did not correct (\emph{ablation.py --enrichment}).
+
+\textbf{Language-model reference.} On test, the two blind labellers agree on detection with F1 0.964
+and on techniques with micro-F1 0.947 (Haiku against Opus), against 0.908 and 0.662 for our dashboard
+model against the final labels. This gap is partly expected, as the labels come from these models (\emph{report/descriptive\_counts.py}).
+
+\textbf{Over- and underfitting.} For the frozen SigLIP~2 detector, training ROC AUC rises from
+0.978 to 1.000 as $C$ grows from 0.0003 to 0.3, while out-of-fold AUC peaks at $C=0.003$ (0.970)
+and falls to 0.953: larger $C$ overfits, and our $C=0.01$ (0.968) is close to the peak. Trained on
+25\%, 50\%, 75\% and 100\% of the training papers, its validation AUC stays at 0.955--0.963, so
+more papers would not help the frozen detector: its features limit it, which fine-tuning
+addresses. The balanced technique classifier instead fits its training figures almost perfectly
+(micro-F1 0.96--0.99) while validation micro-F1 grows with data (0.625, 0.643, 0.648, 0.672,
+without the added rare-technique figures): techniques are limited by the number of labelled
+figures (\emph{ablation.py --fitting}).
+
+\textbf{Overlap with the earlier label set.} 38 of 104 validation and 44 of 103 test papers (209 and
+233 figures) appear in the earlier label set on which the fine-tuning settings were chosen, mostly
+in its training set (30 and 32 papers). On the other 59 test papers (332 figures, 94 scientific),
+fine-tuning again raises ROC AUC ($+0.013\,[+0.004, +0.025]$) and technique precision
+($+0.125\,[+0.062, +0.193]$), while its F1 gains stay within noise (detection $+0.014\,[-0.029,
++0.062]$, technique micro-F1 $+0.024\,[-0.029, +0.075]$; \emph{ablation.py --overlap}).
+
+Table~\ref{tab:pertech} lists the 16 techniques with their number of figures and the test F1 of frozen and fine-tuned SigLIP~2.
+
+\input{figures/validation_table}
+
+\begin{figure*}[tbp]
+  \centering
+  \input{figures/lab_technique.tex}
+  \caption{Scientific images per lab and technique among the \corpusFigures{} scored corpus figures
+  (\corpusPapers{} papers), at the dashboard model's cutoffs (confidence 0.331, strictness 0.6): \corpusScientific{} images, \corpusUnknownShare\% of them with no technique
+  above the threshold (Unknown). A paper listed under several labs counts for each; at most 10 figures per paper are scored, so long papers are under-counted. Shade grows
+  with the square root of the count. Rare techniques and optical imaging are the least reliable
+  (Table~\ref{tab:pertech}).}
+  \label{fig:corpus}
+\end{figure*}
+
+\begin{table}[htbp]
+  \centering
+  \caption{The 16 techniques: training figures (sample + added rare-technique figures), test
+  figures, and test F1 of frozen and fine-tuned SigLIP~2 (image only). F1 on fewer than five
+  figures is not reliable.}
+  \label{tab:pertech}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{lrrcc}
+    \toprule
+    Technique & Train & Test & Frozen & Fine-tuned \\
+    \midrule
+    Fluorescence imaging       & 267 & 70 & 0.786 & 0.764 \\
+    Optical imaging            & 176 & 48 & 0.429 & 0.410 \\
+    Electron microscopy        & 157 & 27 & 0.533 & 0.588 \\
+    Natural images             & 192 & 18 & 0.743 & 0.621 \\
+    Gel / blot imaging         &  40 & 18 & 0.650 & 0.743 \\
+    Magnetic resonance imaging &  57 & 16 & 0.903 & 0.867 \\
+    Scanning probe microscopy  &  58 & 13 & 0.538 & 0.526 \\
+    X-ray imaging              &  48 & 12 & 0.320 & 0.381 \\
+    Spectroscopic imaging      &  40 &  4 & 0.250 & 0.000 \\
+    Histology                  &  42 &  4 & 0.571 & 0.667 \\
+    Diffraction patterns       &  40 &  4 & 0.375 & 0.222 \\
+    Signal maps                &  25 &  1 & 0.400 & 1.000 \\
+    Depth imaging              &  19 &  1 & 0.000 & 0.000 \\
+    Infrared imaging           &  40 &  0 & --    & --    \\
+    Remote sensing             &  11 &  0 & --    & --    \\
+    Astronomy                  &  13 &  0 & --    & --    \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\end{document}

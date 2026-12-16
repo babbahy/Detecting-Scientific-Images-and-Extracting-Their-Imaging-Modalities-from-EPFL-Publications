@@ -1,0 +1,560 @@
+{
+  "evaluation": "val",
+  "cutoff": 0.5,
+  "figures": 190,
+  "frozen": {
+    "n": 190,
+    "accuracy": 0.33157894736842103,
+    "unknown": 20,
+    "true_positives": 176,
+    "false_positives": 116,
+    "false_negatives": 73,
+    "micro_precision": 0.6027397260273972,
+    "micro_recall": 0.7068273092369478,
+    "micro_f1": 0.6506469500924215,
+    "macro_f1": 0.5246086261590605,
+    "supported_classes": 14,
+    "per_class": {
+      "fluorescence imaging": {
+        "support": 73,
+        "true_positives": 62,
+        "false_positives": 9,
+        "false_negatives": 11,
+        "precision": 0.8732394366197183,
+        "recall": 0.8493150684931506,
+        "f1": 0.8611111111111112
+      },
+      "optical imaging": {
+        "support": 33,
+        "true_positives": 19,
+        "false_positives": 31,
+        "false_negatives": 14,
+        "precision": 0.38,
+        "recall": 0.5757575757575758,
+        "f1": 0.4578313253012048
+      },
+      "electron microscopy": {
+        "support": 40,
+        "true_positives": 28,
+        "false_positives": 14,
+        "false_negatives": 12,
+        "precision": 0.6666666666666666,
+        "recall": 0.7,
+        "f1": 0.6829268292682927
+      },
+      "natural images": {
+        "support": 32,
+        "true_positives": 25,
+        "false_positives": 3,
+        "false_negatives": 7,
+        "precision": 0.8928571428571429,
+        "recall": 0.78125,
+        "f1": 0.8333333333333334
+      },
+      "x-ray imaging": {
+        "support": 9,
+        "true_positives": 2,
+        "false_positives": 4,
+        "false_negatives": 7,
+        "precision": 0.3333333333333333,
+        "recall": 0.2222222222222222,
+        "f1": 0.26666666666666666
+      },
+      "spectroscopic imaging": {
+        "support": 4,
+        "true_positives": 1,
+        "false_positives": 8,
+        "false_negatives": 3,
+        "precision": 0.1111111111111111,
+        "recall": 0.25,
+        "f1": 0.15384615384615385
+      },
+      "scanning probe microscopy": {
+        "support": 19,
+        "true_positives": 11,
+        "false_positives": 5,
+        "false_negatives": 8,
+        "precision": 0.6875,
+        "recall": 0.5789473684210527,
+        "f1": 0.6285714285714286
+      },
+      "magnetic resonance imaging": {
+        "support": 5,
+        "true_positives": 3,
+        "false_positives": 1,
+        "false_negatives": 2,
+        "precision": 0.75,
+        "recall": 0.6,
+        "f1": 0.6666666666666666
+      },
+      "gel / blot imaging": {
+        "support": 18,
+        "true_positives": 14,
+        "false_positives": 4,
+        "false_negatives": 4,
+        "precision": 0.7777777777777778,
+        "recall": 0.7777777777777778,
+        "f1": 0.7777777777777778
+      },
+      "histology": {
+        "support": 8,
+        "true_positives": 7,
+        "false_positives": 5,
+        "false_negatives": 1,
+        "precision": 0.5833333333333334,
+        "recall": 0.875,
+        "f1": 0.7
+      },
+      "diffraction patterns": {
+        "support": 4,
+        "true_positives": 3,
+        "false_positives": 12,
+        "false_negatives": 1,
+        "precision": 0.2,
+        "recall": 0.75,
+        "f1": 0.3157894736842105
+      },
+      "infrared imaging": {
+        "support": 2,
+        "true_positives": 0,
+        "false_positives": 8,
+        "false_negatives": 2,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "signal maps (spectrogram / eeg / seismic)": {
+        "support": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "remote sensing": {
+        "support": 1,
+        "true_positives": 0,
+        "false_positives": 6,
+        "false_negatives": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "astronomy": {
+        "support": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "depth imaging": {
+        "support": 0,
+        "true_positives": 0,
+        "false_positives": 6,
+        "false_negatives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "interval_95": {
+      "micro_f1": [
+        0.5958311170212766,
+        0.7047757073844031
+      ],
+      "macro_f1": [
+        0.45005879562056833,
+        0.6341539587819071
+      ]
+    }
+  },
+  "frozen_mild_weights": {
+    "n": 190,
+    "accuracy": 0.4,
+    "unknown": 40,
+    "true_positives": 155,
+    "false_positives": 64,
+    "false_negatives": 94,
+    "micro_precision": 0.7077625570776256,
+    "micro_recall": 0.6224899598393574,
+    "micro_f1": 0.6623931623931624,
+    "macro_f1": 0.42936231001495656,
+    "supported_classes": 14,
+    "per_class": {
+      "fluorescence imaging": {
+        "support": 73,
+        "true_positives": 59,
+        "false_positives": 8,
+        "false_negatives": 14,
+        "precision": 0.8805970149253731,
+        "recall": 0.8082191780821918,
+        "f1": 0.8428571428571429
+      },
+      "optical imaging": {
+        "support": 33,
+        "true_positives": 16,
+        "false_positives": 22,
+        "false_negatives": 17,
+        "precision": 0.42105263157894735,
+        "recall": 0.48484848484848486,
+        "f1": 0.4507042253521127
+      },
+      "electron microscopy": {
+        "support": 40,
+        "true_positives": 24,
+        "false_positives": 8,
+        "false_negatives": 16,
+        "precision": 0.75,
+        "recall": 0.6,
+        "f1": 0.6666666666666666
+      },
+      "natural images": {
+        "support": 32,
+        "true_positives": 23,
+        "false_positives": 2,
+        "false_negatives": 9,
+        "precision": 0.92,
+        "recall": 0.71875,
+        "f1": 0.8070175438596491
+      },
+      "x-ray imaging": {
+        "support": 9,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 8,
+        "precision": 1.0,
+        "recall": 0.1111111111111111,
+        "f1": 0.2
+      },
+      "spectroscopic imaging": {
+        "support": 4,
+        "true_positives": 0,
+        "false_positives": 3,
+        "false_negatives": 4,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "scanning probe microscopy": {
+        "support": 19,
+        "true_positives": 9,
+        "false_positives": 2,
+        "false_negatives": 10,
+        "precision": 0.8181818181818182,
+        "recall": 0.47368421052631576,
+        "f1": 0.6
+      },
+      "magnetic resonance imaging": {
+        "support": 5,
+        "true_positives": 2,
+        "false_positives": 0,
+        "false_negatives": 3,
+        "precision": 1.0,
+        "recall": 0.4,
+        "f1": 0.5714285714285714
+      },
+      "gel / blot imaging": {
+        "support": 18,
+        "true_positives": 13,
+        "false_positives": 3,
+        "false_negatives": 5,
+        "precision": 0.8125,
+        "recall": 0.7222222222222222,
+        "f1": 0.7647058823529411
+      },
+      "histology": {
+        "support": 8,
+        "true_positives": 6,
+        "false_positives": 1,
+        "false_negatives": 2,
+        "precision": 0.8571428571428571,
+        "recall": 0.75,
+        "f1": 0.8
+      },
+      "diffraction patterns": {
+        "support": 4,
+        "true_positives": 2,
+        "false_positives": 7,
+        "false_negatives": 2,
+        "precision": 0.2222222222222222,
+        "recall": 0.5,
+        "f1": 0.3076923076923077
+      },
+      "infrared imaging": {
+        "support": 2,
+        "true_positives": 0,
+        "false_positives": 4,
+        "false_negatives": 2,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "signal maps (spectrogram / eeg / seismic)": {
+        "support": 1,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "remote sensing": {
+        "support": 1,
+        "true_positives": 0,
+        "false_positives": 3,
+        "false_negatives": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "astronomy": {
+        "support": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "depth imaging": {
+        "support": 0,
+        "true_positives": 0,
+        "false_positives": 1,
+        "false_negatives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "interval_95": {
+      "micro_f1": [
+        0.5933821189945911,
+        0.7318463140173667
+      ],
+      "macro_f1": [
+        0.3632420354900233,
+        0.5629968303999999
+      ]
+    }
+  },
+  "fine_tuned": {
+    "n": 190,
+    "accuracy": 0.4421052631578947,
+    "unknown": 38,
+    "true_positives": 160,
+    "false_positives": 51,
+    "false_negatives": 89,
+    "micro_precision": 0.7582938388625592,
+    "micro_recall": 0.642570281124498,
+    "micro_f1": 0.6956521739130435,
+    "macro_f1": 0.5156973873924156,
+    "supported_classes": 14,
+    "per_class": {
+      "fluorescence imaging": {
+        "support": 73,
+        "true_positives": 57,
+        "false_positives": 6,
+        "false_negatives": 16,
+        "precision": 0.9047619047619048,
+        "recall": 0.7808219178082192,
+        "f1": 0.8382352941176471
+      },
+      "optical imaging": {
+        "support": 33,
+        "true_positives": 18,
+        "false_positives": 20,
+        "false_negatives": 15,
+        "precision": 0.47368421052631576,
+        "recall": 0.5454545454545454,
+        "f1": 0.5070422535211268
+      },
+      "electron microscopy": {
+        "support": 40,
+        "true_positives": 25,
+        "false_positives": 5,
+        "false_negatives": 15,
+        "precision": 0.8333333333333334,
+        "recall": 0.625,
+        "f1": 0.7142857142857143
+      },
+      "natural images": {
+        "support": 32,
+        "true_positives": 24,
+        "false_positives": 2,
+        "false_negatives": 8,
+        "precision": 0.9230769230769231,
+        "recall": 0.75,
+        "f1": 0.8275862068965517
+      },
+      "x-ray imaging": {
+        "support": 9,
+        "true_positives": 1,
+        "false_positives": 1,
+        "false_negatives": 8,
+        "precision": 0.5,
+        "recall": 0.1111111111111111,
+        "f1": 0.18181818181818182
+      },
+      "spectroscopic imaging": {
+        "support": 4,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 4,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "scanning probe microscopy": {
+        "support": 19,
+        "true_positives": 10,
+        "false_positives": 3,
+        "false_negatives": 9,
+        "precision": 0.7692307692307693,
+        "recall": 0.5263157894736842,
+        "f1": 0.625
+      },
+      "magnetic resonance imaging": {
+        "support": 5,
+        "true_positives": 2,
+        "false_positives": 0,
+        "false_negatives": 3,
+        "precision": 1.0,
+        "recall": 0.4,
+        "f1": 0.5714285714285714
+      },
+      "gel / blot imaging": {
+        "support": 18,
+        "true_positives": 14,
+        "false_positives": 1,
+        "false_negatives": 4,
+        "precision": 0.9333333333333333,
+        "recall": 0.7777777777777778,
+        "f1": 0.8484848484848485
+      },
+      "histology": {
+        "support": 8,
+        "true_positives": 6,
+        "false_positives": 3,
+        "false_negatives": 2,
+        "precision": 0.6666666666666666,
+        "recall": 0.75,
+        "f1": 0.7058823529411765
+      },
+      "diffraction patterns": {
+        "support": 4,
+        "true_positives": 2,
+        "false_positives": 4,
+        "false_negatives": 2,
+        "precision": 0.3333333333333333,
+        "recall": 0.5,
+        "f1": 0.4
+      },
+      "infrared imaging": {
+        "support": 2,
+        "true_positives": 0,
+        "false_positives": 3,
+        "false_negatives": 2,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "signal maps (spectrogram / eeg / seismic)": {
+        "support": 1,
+        "true_positives": 1,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "remote sensing": {
+        "support": 1,
+        "true_positives": 0,
+        "false_positives": 3,
+        "false_negatives": 1,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "astronomy": {
+        "support": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      },
+      "depth imaging": {
+        "support": 0,
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0
+      }
+    },
+    "interval_95": {
+      "micro_f1": [
+        0.6363578533425862,
+        0.7579388447027633
+      ],
+      "macro_f1": [
+        0.41427272286107075,
+        0.621891301043785
+      ]
+    }
+  },
+  "paired_differences": {
+    "frozen_mild_weights minus frozen": {
+      "micro_f1": {
+        "difference": 0.01174621230074091,
+        "interval_95": [
+          -0.02750970959050298,
+          0.05167803249581441
+        ]
+      },
+      "micro_precision": {
+        "difference": 0.10502283105022836,
+        "interval_95": [
+          0.06136633633315497,
+          0.1560186837562486
+        ]
+      },
+      "exact_match": {
+        "difference": 0.068421052631579,
+        "interval_95": [
+          0.004923728611884529,
+          0.1413094749794914
+        ]
+      }
+    },
+    "fine_tuned minus frozen_mild_weights": {
+      "micro_f1": {
+        "difference": 0.03325901151988109,
+        "interval_95": [
+          0.006030127304010746,
+          0.05833615141635246
+        ]
+      },
+      "micro_precision": {
+        "difference": 0.0505312817849336,
+        "interval_95": [
+          0.012796730367273771,
+          0.08600168508825771
+        ]
+      },
+      "exact_match": {
+        "difference": 0.0421052631578947,
+        "interval_95": [
+          -0.004449074074074046,
+          0.0886292471685543
+        ]
+      }
+    }
+  }
+}
