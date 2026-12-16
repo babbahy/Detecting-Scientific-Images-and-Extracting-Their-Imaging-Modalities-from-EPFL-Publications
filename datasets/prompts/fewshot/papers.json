@@ -1,0 +1,84 @@
+{
+ "paper_ids": [
+  "16cef9e2-c3d1-4e53-87d0-1410108dd4c6",
+  "42d5c1f9-cd2a-4f35-9bf4-a4b0833053b8",
+  "5a662faa-e18e-4d81-b95b-83ab9116bff0",
+  "98410581-ad71-4499-bbca-f8f209ab5215",
+  "dc5755a9-d2d9-4bfd-9885-3c8d9556b40a",
+  "eb8edecc-f963-4d56-989a-2e474495e009"
+ ],
+ "examples": [
+  {
+   "example": "ex1",
+   "figure_id": "dc5755a9-d2d9-4bfd-9885-3c8d9556b40a_fig03",
+   "paper_id": "dc5755a9-d2d9-4bfd-9885-3c8d9556b40a",
+   "unit": "LBEN",
+   "source_image": "downloads/LBEN/dc5755a9-d2d9-4bfd-9885-3c8d9556b40a/docling/figures/fig03.png",
+   "role": "mixed + multi-technique (EM + diffraction), spectra are not imaging",
+   "size": [
+    512,
+    223
+   ]
+  },
+  {
+   "example": "ex2",
+   "figure_id": "98410581-ad71-4499-bbca-f8f209ab5215_fig10",
+   "paper_id": "98410581-ad71-4499-bbca-f8f209ab5215",
+   "unit": "PV-LAB",
+   "source_image": "downloads/PV-LAB/98410581-ad71-4499-bbca-f8f209ab5215/docling/figures/fig10.png",
+   "role": "false-colour acquired image (infrared thermography) vs computed heatmap; + SEM",
+   "size": [
+    512,
+    222
+   ]
+  },
+  {
+   "example": "ex3",
+   "figure_id": "5a662faa-e18e-4d81-b95b-83ab9116bff0_fig08",
+   "paper_id": "5a662faa-e18e-4d81-b95b-83ab9116bff0",
+   "unit": "PV-LAB",
+   "source_image": "downloads/PV-LAB/5a662faa-e18e-4d81-b95b-83ab9116bff0/docling/figures/fig08.png",
+   "role": "confusable pair: AFM looks like SEM; caption decides; mixed",
+   "size": [
+    512,
+    238
+   ]
+  },
+  {
+   "example": "ex4",
+   "figure_id": "16cef9e2-c3d1-4e53-87d0-1410108dd4c6_fig04",
+   "paper_id": "16cef9e2-c3d1-4e53-87d0-1410108dd4c6",
+   "unit": "LIFMET",
+   "source_image": "downloads/LIFMET/16cef9e2-c3d1-4e53-87d0-1410108dd4c6/docling/figures/fig04.png",
+   "role": "scientific image with none of the 16 (PET)",
+   "size": [
+    512,
+    386
+   ]
+  },
+  {
+   "example": "ex5",
+   "figure_id": "42d5c1f9-cd2a-4f35-9bf4-a4b0833053b8_fig07",
+   "paper_id": "42d5c1f9-cd2a-4f35-9bf4-a4b0833053b8",
+   "unit": "UPHUMMEL",
+   "source_image": "downloads/UPHUMMEL/42d5c1f9-cd2a-4f35-9bf4-a4b0833053b8/docling/figures/fig07.png",
+   "role": "simulation render on brain surface + box plot -> negative",
+   "size": [
+    445,
+    512
+   ]
+  },
+  {
+   "example": "ex6",
+   "figure_id": "eb8edecc-f963-4d56-989a-2e474495e009_fig02",
+   "paper_id": "eb8edecc-f963-4d56-989a-2e474495e009",
+   "unit": "LWE",
+   "source_image": "downloads/LWE/eb8edecc-f963-4d56-989a-2e474495e009/docling/figures/fig02.png",
+   "role": "photo of lab equipment / setup -> negative",
+   "size": [
+    471,
+    195
+   ]
+  }
+ ]
+}

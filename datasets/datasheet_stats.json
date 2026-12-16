@@ -1,0 +1,779 @@
+{
+ "prompt_hash": "31b25c19de5def0015e85fd6dc57657956c0e474d813a95c5c4f7ba54dc4f522",
+ "pilot": {
+  "frozen_round": 1,
+  "passed_thresholds": true,
+  "history": [
+   {
+    "round": 1,
+    "n": 50,
+    "kappa": 1,
+    "haiku_pos": 14,
+    "opus_pos": 14,
+    "tech_disagreements": {
+     "fluorescence_imaging": 0,
+     "optical_imaging": 0,
+     "electron_microscopy": 0,
+     "natural_images": 0,
+     "xray_imaging": 0,
+     "spectroscopic_imaging": 0,
+     "scanning_probe_microscopy": 0,
+     "magnetic_resonance_imaging": 0,
+     "gel_blot_imaging": 0,
+     "histology": 0,
+     "diffraction_patterns": 0,
+     "infrared_imaging": 0,
+     "signal_maps": 0,
+     "remote_sensing": 0,
+     "astronomy": 0,
+     "depth_imaging": 0
+    },
+    "n_disagreements": 0,
+    "pass": true
+   }
+  ]
+ },
+ "splits_json_counts": {
+  "figures": {
+   "train": 2639,
+   "val": 566,
+   "test": 565
+  },
+  "papers": {
+   "train": 327,
+   "val": 104,
+   "test": 103
+  },
+  "pilot": 50,
+  "dedup_within": 30,
+  "dedup_cross_split": 0
+ },
+ "per_split": {
+  "train": {
+   "figures": 2635,
+   "papers": 327,
+   "labs": 38,
+   "scientific": 812,
+   "scientific_pct": 30.815939278937382,
+   "mixed": 533
+  },
+  "val": {
+   "figures": 566,
+   "papers": 104,
+   "labs": 37,
+   "scientific": 190,
+   "scientific_pct": 33.56890459363957,
+   "mixed": 141
+  },
+  "test": {
+   "figures": 565,
+   "papers": 103,
+   "labs": 37,
+   "scientific": 194,
+   "scientific_pct": 34.33628318584071,
+   "mixed": 155
+  },
+  "enrichment (modality train only)": {
+   "figures": 110,
+   "papers": 86,
+   "labs": 23,
+   "scientific": 110,
+   "scientific_pct": 100.0,
+   "mixed": 56
+  },
+  "rare_test": {
+   "figures": 68,
+   "papers": 60,
+   "labs": 19,
+   "scientific": 68,
+   "scientific_pct": 100.0,
+   "mixed": 38
+  }
+ },
+ "technique_positives": {
+  "fluorescence_imaging": {
+   "train_sample": 257,
+   "train_with_enrichment": 267,
+   "val": 73,
+   "test": 70,
+   "rare_test": 3
+  },
+  "optical_imaging": {
+   "train_sample": 159,
+   "train_with_enrichment": 176,
+   "val": 33,
+   "test": 48,
+   "rare_test": 4
+  },
+  "electron_microscopy": {
+   "train_sample": 141,
+   "train_with_enrichment": 157,
+   "val": 40,
+   "test": 27,
+   "rare_test": 16
+  },
+  "natural_images": {
+   "train_sample": 167,
+   "train_with_enrichment": 192,
+   "val": 32,
+   "test": 18,
+   "rare_test": 13
+  },
+  "xray_imaging": {
+   "train_sample": 47,
+   "train_with_enrichment": 48,
+   "val": 9,
+   "test": 12,
+   "rare_test": 1
+  },
+  "spectroscopic_imaging": {
+   "train_sample": 32,
+   "train_with_enrichment": 40,
+   "val": 4,
+   "test": 4,
+   "rare_test": 9
+  },
+  "scanning_probe_microscopy": {
+   "train_sample": 51,
+   "train_with_enrichment": 58,
+   "val": 19,
+   "test": 13,
+   "rare_test": 2
+  },
+  "magnetic_resonance_imaging": {
+   "train_sample": 55,
+   "train_with_enrichment": 57,
+   "val": 5,
+   "test": 16,
+   "rare_test": 0
+  },
+  "gel_blot_imaging": {
+   "train_sample": 33,
+   "train_with_enrichment": 40,
+   "val": 18,
+   "test": 18,
+   "rare_test": 12
+  },
+  "histology": {
+   "train_sample": 40,
+   "train_with_enrichment": 42,
+   "val": 8,
+   "test": 4,
+   "rare_test": 0
+  },
+  "diffraction_patterns": {
+   "train_sample": 12,
+   "train_with_enrichment": 40,
+   "val": 4,
+   "test": 4,
+   "rare_test": 15
+  },
+  "infrared_imaging": {
+   "train_sample": 11,
+   "train_with_enrichment": 40,
+   "val": 2,
+   "test": 0,
+   "rare_test": 11
+  },
+  "signal_maps": {
+   "train_sample": 9,
+   "train_with_enrichment": 25,
+   "val": 1,
+   "test": 1,
+   "rare_test": 6
+  },
+  "remote_sensing": {
+   "train_sample": 3,
+   "train_with_enrichment": 11,
+   "val": 1,
+   "test": 0,
+   "rare_test": 8
+  },
+  "astronomy": {
+   "train_sample": 4,
+   "train_with_enrichment": 13,
+   "val": 0,
+   "test": 0,
+   "rare_test": 2
+  },
+  "depth_imaging": {
+   "train_sample": 4,
+   "train_with_enrichment": 19,
+   "val": 0,
+   "test": 1,
+   "rare_test": 7
+  },
+  "scientific_with_none_of_16": {
+   "train_sample": 7,
+   "train_with_enrichment": 7,
+   "val": 3,
+   "test": 1,
+   "rare_test": 0
+  },
+  "n_figures": {
+   "train_sample": 812,
+   "train_with_enrichment": 922,
+   "val": 190,
+   "test": 194,
+   "rare_test": 68
+  }
+ },
+ "agreement": {
+  "val": {
+   "n": 566,
+   "confusion_is_scientific": {
+    "both_pos": 180,
+    "haiku_only": 6,
+    "opus_only": 12,
+    "both_neg": 368
+   },
+   "kappa_is_scientific": 0.928517302349078,
+   "per_technique": {
+    "fluorescence_imaging": {
+     "both": 70,
+     "haiku_only": 3,
+     "opus_only": 3,
+     "f1": 0.958904109589041
+    },
+    "optical_imaging": {
+     "both": 30,
+     "haiku_only": 4,
+     "opus_only": 3,
+     "f1": 0.8955223880597015
+    },
+    "electron_microscopy": {
+     "both": 38,
+     "haiku_only": 1,
+     "opus_only": 2,
+     "f1": 0.9620253164556962
+    },
+    "natural_images": {
+     "both": 25,
+     "haiku_only": 0,
+     "opus_only": 9,
+     "f1": 0.847457627118644
+    },
+    "xray_imaging": {
+     "both": 7,
+     "haiku_only": 2,
+     "opus_only": 1,
+     "f1": 0.8235294117647058
+    },
+    "spectroscopic_imaging": {
+     "both": 3,
+     "haiku_only": 0,
+     "opus_only": 1,
+     "f1": 0.8571428571428571
+    },
+    "scanning_probe_microscopy": {
+     "both": 17,
+     "haiku_only": 0,
+     "opus_only": 2,
+     "f1": 0.9444444444444444
+    },
+    "magnetic_resonance_imaging": {
+     "both": 4,
+     "haiku_only": 0,
+     "opus_only": 1,
+     "f1": 0.8888888888888888
+    },
+    "gel_blot_imaging": {
+     "both": 18,
+     "haiku_only": 0,
+     "opus_only": 0,
+     "f1": 1.0
+    },
+    "histology": {
+     "both": 8,
+     "haiku_only": 0,
+     "opus_only": 0,
+     "f1": 1.0
+    },
+    "diffraction_patterns": {
+     "both": 4,
+     "haiku_only": 1,
+     "opus_only": 0,
+     "f1": 0.8888888888888888
+    },
+    "infrared_imaging": {
+     "both": 2,
+     "haiku_only": 0,
+     "opus_only": 0,
+     "f1": 1.0
+    },
+    "signal_maps": {
+     "both": 1,
+     "haiku_only": 0,
+     "opus_only": 0,
+     "f1": 1.0
+    },
+    "remote_sensing": {
+     "both": 0,
+     "haiku_only": 1,
+     "opus_only": 1,
+     "f1": 0.0
+    },
+    "astronomy": {
+     "both": 0,
+     "haiku_only": 0,
+     "opus_only": 0,
+     "f1": NaN
+    },
+    "depth_imaging": {
+     "both": 0,
+     "haiku_only": 0,
+     "opus_only": 0,
+     "f1": NaN
+    }
+   }
+  },
+  "test": {
+   "n": 565,
+   "confusion_is_scientific": {
+    "both_pos": 185,
+    "haiku_only": 2,
+    "opus_only": 12,
+    "both_neg": 366
+   },
+   "kappa_is_scientific": 0.9447941821024275,
+   "per_technique": {
+    "fluorescence_imaging": {
+     "both": 65,
+     "haiku_only": 0,
+     "opus_only": 5,
+     "f1": 0.9629629629629629
+    },
+    "optical_imaging": {
+     "both": 43,
+     "haiku_only": 0,
+     "opus_only": 6,
+     "f1": 0.9347826086956522
+    },
+    "electron_microscopy": {
+     "both": 25,
+     "haiku_only": 1,
+     "opus_only": 1,
+     "f1": 0.9615384615384616
+    },
+    "natural_images": {
+     "both": 16,
+     "haiku_only": 2,
+     "opus_only": 3,
+     "f1": 0.8648648648648649
+    },
+    "xray_imaging": {
+     "both": 11,
+     "haiku_only": 0,
+     "opus_only": 1,
+     "f1": 0.9565217391304348
+    },
+    "spectroscopic_imaging": {
+     "both": 3,
+     "haiku_only": 0,
+     "opus_only": 1,
+     "f1": 0.8571428571428571
+    },
+    "scanning_probe_microscopy": {
+     "both": 12,
+     "haiku_only": 0,
+     "opus_only": 1,
+     "f1": 0.96
+    },
+    "magnetic_resonance_imaging": {
+     "both": 13,
+     "haiku_only": 0,
+     "opus_only": 4,
+     "f1": 0.8666666666666667
+    },
+    "gel_blot_imaging": {
+     "both": 18,
+     "haiku_only": 0,
+     "opus_only": 0,
+     "f1": 1.0
+    },
+    "histology": {
+     "both": 3,
+     "haiku_only": 0,
+     "opus_only": 1,
+     "f1": 0.8571428571428571
+    },
+    "diffraction_patterns": {
+     "both": 4,
+     "haiku_only": 2,
+     "opus_only": 0,
+     "f1": 0.8
+    },
+    "infrared_imaging": {
+     "both": 0,
+     "haiku_only": 0,
+     "opus_only": 0,
+     "f1": NaN
+    },
+    "signal_maps": {
+     "both": 1,
+     "haiku_only": 2,
+     "opus_only": 0,
+     "f1": 0.5
+    },
+    "remote_sensing": {
+     "both": 0,
+     "haiku_only": 0,
+     "opus_only": 0,
+     "f1": NaN
+    },
+    "astronomy": {
+     "both": 0,
+     "haiku_only": 0,
+     "opus_only": 0,
+     "f1": NaN
+    },
+    "depth_imaging": {
+     "both": 1,
+     "haiku_only": 0,
+     "opus_only": 0,
+     "f1": 1.0
+    }
+   }
+  }
+ },
+ "train_noise": {
+  "haiku_positives": 824,
+  "haiku_positives_checked_by_opus": 824,
+  "opus_rejected_haiku_positive": 17,
+  "haiku_negatives": 1811,
+  "neg_sample_checked": 90,
+  "neg_sample_opus_scientific": 3,
+  "neg_sample_final_scientific": 2,
+  "unchecked_negatives": 1721,
+  "est_missed_positives_opus": 57.36666666666667,
+  "est_missed_positives_final": 38.24444444444445,
+  "est_missed_ci95_final": [
+   10.52445504096026,
+   133.28589772369847
+  ],
+  "adjudicated_train_figures": 87,
+  "changed_is_scientific_vs_haiku": 16,
+  "changed_to_scientific": 2,
+  "changed_to_nonscientific": 14
+ },
+ "label_source": {
+  "train": {
+   "haiku_only": 1721,
+   "haiku_opus_agree": 827,
+   "opus_adjudicated": 87
+  },
+  "val": {
+   "haiku_opus_agree": 535,
+   "opus_adjudicated": 31
+  },
+  "test": {
+   "haiku_opus_agree": 530,
+   "opus_adjudicated": 35
+  },
+  "rare_test": {
+   "haiku_opus_agree": 55,
+   "opus_adjudicated": 13
+  },
+  "enrichment": {
+   "haiku_opus_agree": 99,
+   "opus_adjudicated": 11
+  }
+ },
+ "enrichment": {
+  "per_technique": {
+   "fluorescence_imaging": {
+    "before": 257,
+    "added": 0,
+    "after": 267,
+    "labs_of_added": {},
+    "rare": false
+   },
+   "optical_imaging": {
+    "before": 159,
+    "added": 0,
+    "after": 176,
+    "labs_of_added": {},
+    "rare": false
+   },
+   "electron_microscopy": {
+    "before": 141,
+    "added": 0,
+    "after": 157,
+    "labs_of_added": {},
+    "rare": false
+   },
+   "natural_images": {
+    "before": 167,
+    "added": 0,
+    "after": 192,
+    "labs_of_added": {},
+    "rare": false
+   },
+   "xray_imaging": {
+    "before": 47,
+    "added": 0,
+    "after": 48,
+    "labs_of_added": {},
+    "rare": false
+   },
+   "spectroscopic_imaging": {
+    "before": 32,
+    "added": 5,
+    "after": 40,
+    "labs_of_added": {
+     "PV-LAB": 3,
+     "LAPD": 1,
+     "LO": 1
+    },
+    "rare": true
+   },
+   "scanning_probe_microscopy": {
+    "before": 51,
+    "added": 0,
+    "after": 58,
+    "labs_of_added": {},
+    "rare": false
+   },
+   "magnetic_resonance_imaging": {
+    "before": 55,
+    "added": 0,
+    "after": 57,
+    "labs_of_added": {},
+    "rare": false
+   },
+   "gel_blot_imaging": {
+    "before": 33,
+    "added": 7,
+    "after": 40,
+    "labs_of_added": {
+     "LEB": 2,
+     "UPGON": 2,
+     "LIFMET": 1,
+     "LBEM": 1,
+     "UPDALPE": 1
+    },
+    "rare": true
+   },
+   "histology": {
+    "before": 40,
+    "added": 0,
+    "after": 42,
+    "labs_of_added": {},
+    "rare": false
+   },
+   "diffraction_patterns": {
+    "before": 12,
+    "added": 28,
+    "after": 40,
+    "labs_of_added": {
+     "LNS": 8,
+     "PV-LAB": 6,
+     "LBEN": 5,
+     "LBEM": 4,
+     "LUXS": 2,
+     "LO": 1,
+     "LUMES": 1,
+     "LSENS": 1
+    },
+    "rare": true
+   },
+   "infrared_imaging": {
+    "before": 11,
+    "added": 26,
+    "after": 40,
+    "labs_of_added": {
+     "IVRL": 9,
+     "PV-LAB": 7,
+     "LWE": 3,
+     "LAPD": 3,
+     "BIOS": 2,
+     "CVLAB": 1,
+     "LSYM": 1
+    },
+    "rare": true
+   },
+   "signal_maps": {
+    "before": 9,
+    "added": 16,
+    "after": 25,
+    "labs_of_added": {
+     "CVLAB": 4,
+     "LTS2": 4,
+     "UPHUMMEL": 3,
+     "LWE": 2,
+     "LIFMET": 2,
+     "LSENS": 1
+    },
+    "rare": true
+   },
+   "remote_sensing": {
+    "before": 3,
+    "added": 6,
+    "after": 11,
+    "labs_of_added": {
+     "CVLAB": 5,
+     "LIONS": 1
+    },
+    "rare": true
+   },
+   "astronomy": {
+    "before": 4,
+    "added": 8,
+    "after": 13,
+    "labs_of_added": {
+     "LTS2": 3,
+     "LO": 1,
+     "LIFMET": 1,
+     "LIONS": 1,
+     "CVLAB": 1,
+     "AQUA": 1
+    },
+    "rare": true
+   },
+   "depth_imaging": {
+    "before": 4,
+    "added": 14,
+    "after": 19,
+    "labs_of_added": {
+     "CVLAB": 5,
+     "LTS4": 3,
+     "AQUA": 2,
+     "LTS2": 2,
+     "UPHUMMEL": 1,
+     "IVRL": 1
+    },
+    "rare": true
+   }
+  },
+  "still_below_40": [
+   "signal_maps",
+   "remote_sensing",
+   "astronomy",
+   "depth_imaging"
+  ],
+  "still_below_15": [
+   "remote_sensing",
+   "astronomy"
+  ],
+  "n_added_figures": 110,
+  "labs_all": {
+   "CVLAB": 16,
+   "PV-LAB": 16,
+   "IVRL": 10,
+   "LTS2": 9,
+   "LNS": 8,
+   "LWE": 5,
+   "LBEN": 5,
+   "LBEM": 5,
+   "UPHUMMEL": 4,
+   "LIFMET": 4,
+   "LAPD": 4,
+   "LO": 3,
+   "AQUA": 3,
+   "LTS4": 3,
+   "LIONS": 2,
+   "LSENS": 2,
+   "LUXS": 2,
+   "LEB": 2,
+   "BIOS": 2,
+   "UPGON": 2,
+   "LSYM": 1,
+   "LUMES": 1,
+   "UPDALPE": 1
+  }
+ },
+ "dedup": {
+  "threshold": 8,
+  "n_dropped": 11,
+  "by_split": {
+   "enrichment_pool": 7,
+   "train": 4
+  },
+  "paper_pairs": [
+   {
+    "paper": "12361b6b-524e-41d6-950d-2d8780499b70",
+    "matched_paper": "56687fc6-eb58-4244-828a-66f2b4811dc2",
+    "own_split": "enrichment_pool",
+    "matched_split": "rare_test",
+    "n": 2
+   },
+   {
+    "paper": "1f213650-e64c-4041-9bee-772021b714ea",
+    "matched_paper": "567f6849-c8ba-4135-a688-23d113310697",
+    "own_split": "enrichment_pool",
+    "matched_split": "test",
+    "n": 1
+   },
+   {
+    "paper": "29606bb5-dc4f-481b-a89d-71fa8087f61f",
+    "matched_paper": "c0d41804-6a11-4bbf-ba4f-1f621aef88f3",
+    "own_split": "enrichment_pool",
+    "matched_split": "train",
+    "n": 1
+   },
+   {
+    "paper": "3b8216f9-25f4-4b49-993c-d4bb87d50f9e",
+    "matched_paper": "724c7f07-ea39-4810-96de-aad8ae016614",
+    "own_split": "train",
+    "matched_split": "test",
+    "n": 1
+   },
+   {
+    "paper": "71a111f6-6ad8-4788-b97b-7d7d3ebafbac",
+    "matched_paper": "de629e63-0847-4466-9569-9abf2c5bea31",
+    "own_split": "enrichment_pool",
+    "matched_split": "rare_test",
+    "n": 1
+   },
+   {
+    "paper": "918abd7f-1af2-4e96-a98f-5d241850b7f0",
+    "matched_paper": "fcad82b5-720f-4106-a463-16b46f33dc4f",
+    "own_split": "enrichment_pool",
+    "matched_split": "rare_test",
+    "n": 1
+   },
+   {
+    "paper": "9bcd4fa3-9fa9-4b22-ba07-f969021f0810",
+    "matched_paper": "7891898a-8530-4742-8e0e-6af5cd2ff973",
+    "own_split": "enrichment_pool",
+    "matched_split": "train",
+    "n": 1
+   },
+   {
+    "paper": "b7ce66f1-88d9-478e-9a03-2c4e582ccf53",
+    "matched_paper": "6dcbf006-c52c-4406-9a82-1bab662b1317",
+    "own_split": "train",
+    "matched_split": "test",
+    "n": 1
+   },
+   {
+    "paper": "c79bc7d0-9076-4036-8c88-2a661a1a38ea",
+    "matched_paper": "9532bd95-01c7-424e-9618-a34363dff4d5",
+    "own_split": "train",
+    "matched_split": "test",
+    "n": 1
+   },
+   {
+    "paper": "d42f889b-d9ee-4314-bd72-8fbe041a994f",
+    "matched_paper": "3a3f7cf3-2674-4803-b455-adaaee3ef279",
+    "own_split": "train",
+    "matched_split": "test",
+    "n": 1
+   }
+  ]
+ },
+ "pilot_val_overlap": [
+  {
+   "val_figure_id": "f9c6812c-1ea5-4db4-a572-67b05930adf3_fig03",
+   "val_paper_id": "f9c6812c-1ea5-4db4-a572-67b05930adf3",
+   "pilot_figure_id": "e51d6f3c-20a7-4713-a372-130a4f87d67a_fig04",
+   "pilot_paper_id": "e51d6f3c-20a7-4713-a372-130a4f87d67a",
+   "hamming_distance": 2
+  }
+ ],
+ "human_reviewed": {
+  "val": 0,
+  "test": 0,
+  "rare_test": 0
+ }
+}
