@@ -15,3 +15,8 @@ docling_errors.log
 .DS_Store
 
 /final-weights.zip*
+
+/figures.zip
+/models.zip
+/dashboard.zip
+/datasets/v3

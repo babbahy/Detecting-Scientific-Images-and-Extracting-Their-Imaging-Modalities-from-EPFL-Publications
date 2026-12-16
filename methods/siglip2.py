@@ -32,13 +32,14 @@ def encode(paths, offline, device=None, backbone="siglip2", batch_size=16):
     if backbone == "siglip2":
         vision = load_vision(offline=offline)
         size, mean, std = 384, (0.5,) * 3, (0.5,) * 3
-    elif backbone == "resnet18":
-        from torchvision.models import ResNet18_Weights, resnet18
+    elif backbone in ("resnet18", "resnet50"):
+        from torchvision import models
 
-        weights = ResNet18_Weights.IMAGENET1K_V1
+        weights = (models.ResNet18_Weights.IMAGENET1K_V1 if backbone == "resnet18"
+                   else models.ResNet50_Weights.IMAGENET1K_V2)
         if offline and not (Path(torch.hub.get_dir()) / "checkpoints" / Path(weights.url).name).is_file():
-            raise FileNotFoundError("ResNet-18 weights are missing from the torch cache.")
-        vision = resnet18(weights=weights)
+            raise FileNotFoundError(f"{backbone} weights are missing from the torch cache.")
+        vision = getattr(models, backbone)(weights=weights)
         vision.fc = torch.nn.Identity()
     elif backbone == "dinov2":
         from transformers import AutoModel
@@ -53,7 +54,7 @@ def encode(paths, offline, device=None, backbone="siglip2", batch_size=16):
         images = torch.stack([to_tensor(letterbox(ROOT / path, size), mean, std)
                               for path in paths[i:i + batch_size]])
         output = vision(images.to(device))
-        pooled = output if backbone == "resnet18" else output.pooler_output
+        pooled = output if backbone.startswith("resnet") else output.pooler_output
         vectors.append(normalize(pooled.float()).cpu().numpy())
     return np.concatenate(vectors)
 
