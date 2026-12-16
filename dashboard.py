@@ -104,8 +104,9 @@ def assign(corpus, confidence, strictness):
 
 def sidebar(corpus):
     st.sidebar.header("Thresholds")
-    confidence = st.sidebar.slider("Confidence", 0.05, 0.95, 0.33, 0.01,
-                                   help="Minimum probability that a figure contains an acquired image.")
+    confidence = st.sidebar.slider("Confidence", 0.05, 0.95, 0.331, 0.001, format="%.3f",
+                                   help="Minimum probability that a figure contains an acquired image. "
+                                        "The default, 0.331, is the cutoff chosen out of fold for the model.")
     detection_box = st.sidebar.empty()
     strictness = st.sidebar.slider("Strictness", 0.10, 0.95, 0.60, 0.05,
                                    help="Minimum technique score; scores are not calibrated probabilities.")

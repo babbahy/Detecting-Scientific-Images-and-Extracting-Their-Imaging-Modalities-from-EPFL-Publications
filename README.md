@@ -7,9 +7,50 @@ CS-433 Project 2 (ML4Science), hosted by the EPFL Center for Imaging. The system
 
 The report is in [report/report.pdf](report/report.pdf). This README explains how to reproduce its tables, figure and counts; the labels themselves come from language models and cannot be regenerated exactly (see [the datasheet](datasets/DATASHEET.md)).
 
+## For the marker: run our model
+
+You need this repository and, from the SWITCH FileSender link in the submission, `models.zip` (our model), plus `figures.zip` for option A and `dashboard.zip` for option C. Put the archives in the repository root and set up once (macOS or Linux, Python 3.14, [uv](https://docs.astral.sh/uv/)):
+
+```sh
+uv sync --locked --python 3.14 && . .venv/bin/activate
+shasum -a 256 -c --ignore-missing archives.sha256   # checks the archives you downloaded
+unzip models.zip                                     # our model, in data/models/
+```
+
+The first run downloads the public SigLIP 2 and BGE-small encoders from Hugging Face (and, for option B, Docling's models).
+
+**A. On our dataset, already available.** `figures.zip` holds the images of the 3,766 labelled figures; their labels are in `datasets/`.
+
+```sh
+unzip figures.zip
+python finetune.py evaluate --split test   # our model on the 565 test figures, a few minutes
+python tables.py --split test              # results table, next to the baselines: metrics/results_test.md
+```
+
+`--split val` and `--split rare_test` do the same for validation and the rare-technique set. The scores are in `metrics/finetuned/<split>.json` and the prediction for every figure in `data/models/predictions_<split>.parquet`.
+
+**B. On papers retrieved from Infoscience.** No `figures.zip` needed, but downloading needs an Infoscience API token: `cp .env.example .env`, then paste a token (the file says how to get one).
+
+```sh
+python pipeline.py all --work data/demo --units LBEN --papers 3 --new-only --max-pages 30
+```
+
+This downloads the three newest LBEN papers that are not in our dataset, extracts their figures with Docling, runs our model on every figure and opens the dashboard on http://localhost:8501, in a few minutes. Any lab code of `units.txt` works; leave out `--units` and `--papers` to process every paper ([details](#run-the-whole-system-papers--docling--our-model--dashboard)). Without a token, save a PDF from its Infoscience page in a browser and use it instead:
+
+```sh
+python pipeline.py add paper.pdf --uuid <id at the end of its Infoscience link> --unit LBEN --work data/demo
+python pipeline.py all --work data/demo --skip-download
+```
+
+**C. The delivered results on the imaging labs' papers.** `dashboard.zip` (0.36 GB) holds our model's scores and thumbnails for the 34,305 corpus figures (at most 10 per paper) of 4,973 papers from the 38 labs that have publications:
+
+```sh
+unzip dashboard.zip && streamlit run dashboard.py
+```
+
 ## Results
 
-Test split of our dataset (565 figures from 103 papers, 194 scientific). The models below were scored on it once, after all choices were made on validation; the rows marked check or ablation, and the dashboard's choice of the caption variant, came after (`ablation.py`). 44 of the 103 test papers were in the earlier label set on which the fine-tuning settings were chosen; without them the conclusions hold (`python ablation.py --overlap`). Full tables with intervals and per-technique scores: [validation](metrics/results_val.md), [test](metrics/results_test.md), [rare techniques](metrics/results_rare_test.md).
+Test split of our dataset (565 figures from 103 papers, 194 scientific). The models below were scored on it once, after all choices were made (validation chose the encoder; cutoffs, calibration and caption fusion were fitted out of fold on the training set); the rows marked check or ablation, and the dashboard's choice of the caption variant, came after (`ablation.py`). 44 of the 103 test papers were in the earlier label set on which the fine-tuning settings were chosen; without them the conclusions hold (`python ablation.py --overlap`). Full tables with intervals and per-technique scores: [validation](metrics/results_val.md), [test](metrics/results_test.md), [rare techniques](metrics/results_rare_test.md).
 
 | Model | Scientific F1 | ROC AUC | Technique micro-F1 | Technique exact match |
 |---|---:|---:|---:|---:|
@@ -25,7 +66,7 @@ Test split of our dataset (565 figures from 103 papers, 194 scientific). The mod
 | **SigLIP 2 fine-tuned (image only)** | 0.899 | 0.983 | 0.619 | 0.402 |
 | SigLIP 2 fine-tuned + BGE | 0.908 | 0.984 | 0.662 | 0.485 |
 
-The image-only fine-tuned model was selected on validation; the dashboard uses the fine-tuned + BGE model, a choice made after seeing the test split. The ablation row uses the fine-tuned model's milder class weights on frozen features: it shows that the weights alone remove 44% of false technique labels (122 to 68), and fine-tuning five more (`ablation.py`; `python ablation.py --checks` adds a tuned cutoff for the balanced weights, a wider C grid and paired tests). Labels were produced by language models (see [the datasheet](datasets/DATASHEET.md)); one non-blind check of 67 validation figures changed nothing, but they have not been verified blindly by human experts, so scores measure agreement with those labels. `experiments/dataset/verify/verify.py` re-checks the dataset independently of the scripts that built it ([report](datasets/VERIFICATION_REPORT.md)).
+The image-only fine-tuned model was selected on validation; the dashboard uses the fine-tuned + BGE model, a choice made after seeing the test split. The ablation row uses the fine-tuned model's milder class weights on frozen features: it shows that the weights alone remove 44% of false technique labels (122 to 68), and fine-tuning five more (`ablation.py`; `python ablation.py --checks` adds a tuned cutoff for the balanced weights, a wider C grid and paired tests). Labels were produced by language models (see [the datasheet](datasets/DATASHEET.md)); a team member reviewed 67 validation figures and agreed with every label (detection, mixed flag and techniques). `experiments/dataset/verify/verify.py` re-checks the dataset independently of the scripts that built it ([report](datasets/VERIFICATION_REPORT.md)).
 
 ## Setup
 
@@ -37,12 +78,13 @@ uv sync --locked --python 3.14
 python -m unittest discover -s tests
 ```
 
-Two archives are too large for GitHub and are delivered separately (SWITCH FileSender link in the submission). Put them in the repository root, then:
+Three archives are too large for GitHub and are delivered separately (SWITCH FileSender link in the submission). Put the ones you need in the repository root, then:
 
 ```sh
-shasum -a 256 -c archives.sha256
-unzip figures.zip      # downloads/ (3,944 figure images, 0.89 GB) and data/corpus_manifest.parquet
-unzip models.zip       # data/models/ (10 fine-tuned fold models and fitted.joblib, 1.5 GB)
+shasum -a 256 -c --ignore-missing archives.sha256
+unzip figures.zip      # downloads/ (3,944 figure images, 0.89 GB) and data/corpus_manifest.parquet: the dataset's images
+unzip models.zip       # data/models/ (10 fine-tuned fold models and fitted.joblib, 1.5 GB): our model
+unzip dashboard.zip    # data/corpus/ (scores and thumbnails of the 34,305 corpus figures, 0.36 GB): for the dashboard
 ```
 
 The public encoders (SigLIP 2 so400m-patch14-384, DINOv2-base, BGE-small-en-v1.5 from Hugging Face; ResNet-50 from torchvision) are downloaded on first use. Add `--offline` to any command to forbid downloads once they are cached.
@@ -67,6 +109,7 @@ python ablation.py            # class-weight ablation (frozen SigLIP 2 with the 
 python ablation.py --checks   # tuned cutoff for the balanced weights, wider C grid, paired tests
 python ablation.py --rules    # baselines without learning: Docling's figure label, caption keywords
 python ablation.py --enrichment  # technique classifiers with and without the 110 added rare-technique figures
+python ablation.py --wider-c     # frozen detectors of all three encoders refitted with the best C of the wider grid
 python ablation.py --fitting  # over/underfitting: train vs out-of-fold AUC along C, learning curve
 python ablation.py --overlap  # held-out papers that were in the earlier label set; test scores without them
 python ablation.py --folds    # each detection fold model alone (about 7 min, uses the token caches of step 2)
@@ -76,7 +119,7 @@ python tables.py --split val
 python tables.py --split test
 python tables.py --split rare_test
 
-# 5. The figure and validation table of the report, the counts quoted in its text, then the report itself
+# 5. The figures and validation table of the report, the counts quoted in its text, then the report itself
 python report/make_figures.py
 python report/make_figures.py --corpus   # lab x technique map and corpus numbers, from data/corpus (Dashboard below)
 python report/validation_table.py
@@ -128,7 +171,7 @@ python pipeline.py all --workers 2 --processes 3 --half
 | 4. Our model | `python pipeline.py score --processes 3 --half`: fine-tuned SigLIP 2 + BGE captions, the probability that each figure is scientific and 16 technique scores | `data/corpus/scores.parquet`, `data/corpus/thumbs/` |
 | 5. Dashboard | `python pipeline.py dashboard` (or `streamlit run dashboard.py -- --data <work>/data/corpus`) | – |
 
-`python pipeline.py status` shows how far each step got. Steps 2 to 4 are the code that built the delivered corpus: on three papers, Docling re-extracted 18 of their 19 kept figures pixel for pixel. Docling and scoring dominate the run time; on an Apple-silicon laptop the full corpus takes about a day. `--workers` (Docling processes, about 3 GB of memory each) and `--processes` (scoring processes, about 4 GB each, sharing the corpus by chunk) trade memory for speed. The dashboard's precision and recall on validation need the validation figures: when they are available (`figures.zip`, or a full run at the repository root), `score` also writes `data/corpus/val_scores.parquet`; without them the dashboard says so.
+`python pipeline.py status` shows how far each step got. Steps 2 to 4 are the code that built the delivered corpus: on three papers, Docling re-extracted 18 of their 19 kept figures pixel for pixel. Docling and scoring dominate the run time; on an Apple-silicon laptop the full corpus takes about a day. `--workers` (PDFs converted at the same time, about 3 GB of memory each, default 2) and `--processes` (copies of our model sharing the figures in chunks of 512, about 4 GB each, default 1) only make the run faster: the scores are the same with any number. The dashboard's precision and recall on validation need the validation figures: when they are available (`figures.zip`, or a full run at the repository root), `score` also writes `data/corpus/val_scores.parquet`; without them the dashboard says so.
 
 ## Code organisation
 
@@ -145,8 +188,8 @@ python pipeline.py all --workers 2 --processes 3 --half
 | `report/` | LaTeX report, and the scripts that draw its figure, write its validation table and recompute the counts quoted in its text. |
 | `datasets/` | The dataset: `detection/` and `modality/` tables, `DATASHEET.md`, the labelling rubric in `prompts/`, and the raw model labels in `work/`. |
 | `experiments/dataset/` | Scripts that built the dataset (see below). |
-| `methods/`, `categories/`, `train.py` | Shared helpers (image preprocessing, encoders, classifier heads, calibration) from the earlier pipeline, reused by the scripts above. |
-| `download_papers_infoscience_api.py`, `convert_papers_docling.py` | Download papers from Infoscience and extract figures and captions with Docling. |
+| `methods/`, `categories/`, `train.py` | Code of the earlier pipeline. The scripts above reuse its helpers (image preprocessing, encoders, classifier heads, calibration); `train.py` itself imports `run.py`, the earlier pipeline's entry point, so both stay in the root. |
+| `download_papers_infoscience_api.py`, `convert_papers_docling.py` | Download papers from Infoscience and extract figures and captions with Docling (used by `pipeline.py`). |
 
 ## Method in brief
 
@@ -162,14 +205,14 @@ python pipeline.py all --workers 2 --processes 3 --half
 
 The dataset tables are in the repository. To rebuild them from the corpus:
 
-1. `download_papers_infoscience_api.py` and `convert_papers_docling.py` download the papers of the labs in `units.txt` and extract figures (needs an Infoscience API token in `.env`, see `.env.example`; the full corpus is 44 GB).
-2. `data/corpus_manifest.parquet` (in `figures.zip`) lists every extracted figure after size filtering and cross-paper de-duplication.
-3. `experiments/dataset/01_sample.py` samples papers and makes the split; `02_fewshot.py` and `02_topup_candidates.py` prepare the rubric examples and rare-technique candidates; `03_assemble.py` merges the labels and writes the tables and the datasheet; `04_merge_human.py` merges human corrections made with `review_app.py`. `blind_review_app.py` collects blind human labels for a 151-figure sample of test papers (nothing from the language models is shown) and `05_blind_agreement.py` scores the language-model labels and our models against them (`metrics/human/`).
+1. `python pipeline.py download` and `python pipeline.py convert` download the papers of the labs in `units.txt` and extract figures (needs an Infoscience API token in `.env`, see `.env.example`; the full corpus is 44 GB).
+2. `data/corpus_manifest.parquet` (in `figures.zip`; `python pipeline.py manifest` rebuilds it from the downloaded papers) lists every extracted figure after size filtering and cross-paper de-duplication.
+3. `experiments/dataset/01_sample.py` samples papers and makes the split; `02_fewshot.py` and `02_topup_candidates.py` prepare the rubric examples and rare-technique candidates; `03_assemble.py` merges the labels and writes the tables and the datasheet; `04_merge_human.py` merges human corrections made with `review_app.py`.
 4. Labelling itself was done by Claude Haiku and Claude Opus with the rubric in `datasets/prompts/prompt.md`; their raw answers are kept in `datasets/work/`, so step 3 can be rerun without calling a model.
 
 ## Limitations
 
-- Labels come from language models; validation and test labels have not been verified by human experts.
+- Labels come from language models. A team member checked 67 validation figures and agreed with all of them; the other labels were not checked by a person.
 - Learning rates and the number of frozen blocks were taken from experiments on an earlier label set whose papers partly overlap our held-out splits, so the test split is not fully untouched.
 - Held-out splits have about 190 scientific figures each, so intervals are wide.
 - Eight techniques have fewer than five test figures; remote sensing and astronomy have too little training data to be reliable.

@@ -9,6 +9,7 @@ training figures (without rare-technique top-up figures). Nothing is trained on 
 
   python ablation.py            # writes metrics/ablation/{val,test,rare_test}.json
   python ablation.py --folds    # detection ROC AUC of each fold model alone (metrics/ablation/single_folds.json)
+  python ablation.py --wider-c     # frozen detectors of all three encoders with the best C of the wider grid (wider_c.json)
   python ablation.py --enrichment  # technique heads with and without the 110 rare-technique figures (enrichment.json)
   python ablation.py --rules    # baselines without learning: Docling's figure label, caption keywords (rules.json)
   python ablation.py --fitting  # train vs out-of-fold AUC along C, validation scores vs training size (fitting.json)
@@ -382,6 +383,41 @@ def rules():
     (OUT / "rules.json").write_text(json.dumps(results, indent=2))
 
 
+def wider_c():
+    """Frozen detectors of all three encoders refitted with the best C of the wider grid (checks.json, c_grid)."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.model_selection import StratifiedGroupKFold
+    from sklearn.pipeline import make_pipeline
+    from sklearn.preprocessing import StandardScaler
+    from train import best_f1_threshold
+    from common import detection_report, f1, roc_auc
+    grid = json.loads((OUT / "checks.json").read_text())["c_grid"]
+    detection = load_training_set().detection
+    scientific = detection.is_scientific.to_numpy(dtype=bool)
+    folds = list(StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=0)
+                 .split(scientific, scientific, detection.paper_id.to_numpy()))
+    results = {}
+    for name in ("resnet50", "dinov2", "siglip2"):
+        features = frozen(name, detection)
+        best_c = float(max(grid[name], key=grid[name].get))
+        scores = np.empty(len(scientific))
+        for fit_rows, held_rows in folds:
+            model = make_pipeline(StandardScaler(), LogisticRegression(C=best_c, max_iter=3000)).fit(features[fit_rows], scientific[fit_rows])
+            scores[held_rows] = model.predict_proba(features[held_rows])[:, 1]
+        threshold = best_f1_threshold(scientific, scores)
+        model = make_pipeline(StandardScaler(), LogisticRegression(C=best_c, max_iter=3000)).fit(features, scientific)
+        results[name] = {"C": best_c, "threshold": float(threshold)}
+        for split in ("val", "test"):
+            held = load_held_out(split)
+            held_scores = model.predict_proba(frozen(name, held.detection))[:, 1]
+            report = detection_report(held.detection.paper_id.to_numpy(), held.scientific, held_scores, held_scores >= threshold)
+            results[name][split] = {"f1": float(f1(held.scientific, held_scores >= threshold)),
+                                    "roc_auc": roc_auc(held.scientific, held_scores), "accuracy": report["accuracy"],
+                                    "precision": report["precision"], "recall": report["recall"]}
+        print(name, json.dumps(results[name]))
+    (OUT / "wider_c.json").write_text(json.dumps(results, indent=2))
+
+
 def enrichment():
     """Frozen SigLIP 2 technique classifiers trained with and without the 110 added rare-technique figures."""
     from categories.head import CategoryHead
@@ -418,6 +454,7 @@ def main():
     parser.add_argument("--folds", action="store_true", help="Score each detection fold model alone")
     parser.add_argument("--checks", action="store_true", help="Cutoff, C-grid and paired checks on frozen features")
     parser.add_argument("--overlap", action="store_true", help="Held-out papers seen in the earlier label set")
+    parser.add_argument("--wider-c", action="store_true", help="Frozen detectors of all encoders with the best C of the wider grid")
     parser.add_argument("--enrichment", action="store_true", help="Technique heads with and without the added figures")
     parser.add_argument("--rules", action="store_true", help="Baselines without learning (Docling label, keywords)")
     parser.add_argument("--fitting", action="store_true", help="Over/underfitting of the frozen classifiers (C path, learning curve)")
@@ -428,6 +465,8 @@ def main():
         return rules()
     if args.enrichment:
         return enrichment()
+    if args.wider_c:
+        return wider_c()
     if args.overlap:
         return overlap()
     if args.folds:

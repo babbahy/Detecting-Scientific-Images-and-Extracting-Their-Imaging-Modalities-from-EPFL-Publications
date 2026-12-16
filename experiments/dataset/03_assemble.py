@@ -353,15 +353,15 @@ def render_datasheet(st):
              "with 16 multi-label technique flags: " + ", ".join(f"`{k}`" for k in TECH) + ".")
     L.append("- **Rare-technique test set** (`modality/rare_test.parquet`): a separate, enriched test set for rare techniques, "
              "from papers outside the sample. It is never mixed into `test.parquet`.")
-    L.append("- **Labels**: produced by LLMs only (no hand labels so far). Haiku labelled everything. Opus labelled val/test "
+    L.append("- **Labels**: produced by LLMs only (no label was changed by a person; see section 7 for a 67-figure check). Haiku labelled everything. Opus labelled val/test "
              "blind, plus a train audit. Where Haiku and Opus differed, an Opus adjudication decided. "
              "Final label = adjudicated if present, else Opus if Opus labelled the figure (then it agrees with Haiku), else Haiku. "
              "`label_source` is `opus_adjudicated`, `haiku_opus_agree`, `haiku_only` (or `human` after human review). "
              "Haiku, Opus and human labels are kept in separate columns (`haiku_*`, `opus_*`, `human_*`).\n")
     L.append("## 2. How the data was built\n")
     L.append("- Papers sampled with seed 42, up to 15 papers per lab, 38 labs, with near-duplicate figure removal "
-             f"(within-paper duplicates removed: {st['splits_json_counts'].get('dedup_within')}; "
-             f"cross-split: {st['splits_json_counts'].get('dedup_cross_split')}).")
+             f"(stage 1 below removed {st['splits_json_counts'].get('dedup_within')} duplicates before splitting; "
+             "duplicates across splits are removed by stage 2).")
     L.append("- Split by paper (no paper appears in two splits), 70/15/15 into train/val/test.")
     dd = st.get("dedup")
     if dd:
