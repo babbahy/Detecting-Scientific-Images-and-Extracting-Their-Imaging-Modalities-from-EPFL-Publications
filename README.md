@@ -9,17 +9,17 @@ The report is in [report/report.pdf](report/report.pdf). This page explains how 
 
 ## Setup
 
-Tested on macOS (Apple silicon) with Python 3.14 and [uv](https://docs.astral.sh/uv/) 0.11. The Linux and Windows commands below follow the same steps but have not been run on those systems. All package versions are pinned in `uv.lock`, which has ready-made packages for:
+Tested on macOS (Apple silicon) with Python 3.14 and [uv](https://docs.astral.sh/uv/) 0.11. The same commands work on Linux and on Windows through WSL, but have not been run there. All package versions are pinned in `uv.lock`, which has ready-made packages for:
 
 | System | Requirements | Our model runs on |
 |---|---|---|
 | macOS | 14 or later, Apple silicon (not Intel Macs) | the Apple GPU |
 | Linux | x86-64 or ARM, glibc 2.28 or later (e.g. Ubuntu 20.04+, Debian 10+) | an NVIDIA GPU if there is one, otherwise the CPU |
-| Windows | 10 or 11, x86-64 | the CPU (the locked PyTorch has no GPU support on Windows), so commands take longer |
+| Windows | 10 or 11 with [WSL 2](https://learn.microsoft.com/windows/wsl/install) (Ubuntu): run every command in the WSL terminal, as on Linux | as on Linux |
+
+On Windows, clone the repository inside WSL (for example in your home folder `~`) rather than under `/mnt/c`, which is much slower.
 
 **1. Install the environment.** First [install uv](https://docs.astral.sh/uv/getting-started/installation/).
-
-macOS and Linux:
 
 ```sh
 uv sync --locked --python 3.14
@@ -27,16 +27,7 @@ uv sync --locked --python 3.14
 python -m unittest discover -s tests
 ```
 
-Windows (PowerShell). Clone the repository into a short folder such as `C:\src\epfl-figures`: with the long repository name, paths inside `.venv` can exceed Windows' 260-character limit.
-
-```powershell
-uv sync --locked --python 3.14
-.venv\Scripts\Activate.ps1   # if PowerShell refuses: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-$env:PYTHONUTF8 = "1"        # read and write text files as UTF-8, as on macOS and Linux
-python -m unittest discover -s tests
-```
-
-Activate the environment (and, on Windows, set `PYTHONUTF8`) again in every new terminal.
+Activate the environment again in every new terminal.
 
 **2. Download the archives** from **[SWITCH FileSender](https://filesender.switch.ch/filesender2/?s=download&token=e02ef613-d150-4190-ab0f-3e30db3e5946)** and place the ones you need in the repository root.
 
@@ -54,32 +45,20 @@ For the dashboard alone, you only need `dashboard.zip`.
 
 **3. Check and extract the archives** you downloaded.
 
-macOS and Linux (on Linux, install `unzip` with your package manager if it is missing):
+On Linux and WSL, install `unzip` with your package manager if it is missing (`sudo apt install unzip` on Ubuntu).
 
 ```sh
-shasum -a 256 -c --ignore-missing archives.sha256   # on Linux: sha256sum -c --ignore-missing archives.sha256
+shasum -a 256 -c --ignore-missing archives.sha256   # on Linux and WSL: sha256sum -c --ignore-missing archives.sha256
 unzip figures.zip
 unzip models.zip
 unzip dashboard.zip
-```
-
-Windows (PowerShell):
-
-```powershell
-Get-Content archives.sha256 | ForEach-Object {
-    $hash, $file = -split $_
-    if (Test-Path $file) { if ((Get-FileHash $file).Hash -eq $hash) { "${file}: OK" } else { "${file}: FAILED" } }
-}
-tar -xf figures.zip
-tar -xf models.zip
-tar -xf dashboard.zip
 ```
 
 The public encoders (SigLIP 2 so400m-patch14-384, DINOv2-base, BGE-small-en-v1.5 from Hugging Face; ResNet-50 from torchvision) are downloaded on first use, and so are Docling's models for the [full pipeline](docs/pipeline.md). Add `--offline` to any command to forbid downloads once they are cached.
 
 ## How to run our model
 
-The commands are the same on macOS, Linux and Windows, in the activated environment. A and B need `models.zip` extracted (our model, in `data/models/`); C needs only `dashboard.zip`. On Windows, B has not been tried; [WSL 2](https://learn.microsoft.com/windows/wsl/install) runs it with the Linux commands.
+The commands are the same on every system, in the activated environment. A and B need `models.zip` extracted (our model, in `data/models/`); C needs only `dashboard.zip`.
 
 **A. On our dataset.** `figures.zip` holds the images of the 3,766 labelled figures; their labels are in `datasets/`.
 
