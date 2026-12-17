@@ -2,7 +2,7 @@
 
 # Full pipeline: papers → Docling → our model → dashboard
 
-`pipeline.py` runs every stage on EPFL papers. It needs the [Setup](setup.md) and `models.zip` unzipped (our model in `data/models/`; `figures.zip` is not needed). Downloading papers needs an Infoscience API token: `cp .env.example .env`, then paste a token (the file says how to get one). Without a token Infoscience answers automated requests with a CAPTCHA. Every step resumes where it stopped and skips work already done.
+`pipeline.py` runs every stage on EPFL papers. It needs the [Setup](../README.md#setup) and `models.zip` unzipped (our model in `data/models/`; `figures.zip` is not needed). Downloading papers needs an Infoscience API token: `cp .env.example .env`, then paste a token (the file says how to get one). Without a token Infoscience answers automated requests with a CAPTCHA. Every step resumes where it stopped and skips work already done.
 
 ```sh
 # A quick check on a few papers, in a separate folder (a few minutes):

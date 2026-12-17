@@ -15,7 +15,7 @@ Search quality across the collection has not been evaluated.
 
 ## Open it
 
-The scores are already computed in `data/corpus/`, delivered in `dashboard.zip` (see [Setup](setup.md)):
+The scores are already computed in `data/corpus/`, delivered in `dashboard.zip` (see [Setup](../README.md#setup)):
 
 ```sh
 streamlit run dashboard.py

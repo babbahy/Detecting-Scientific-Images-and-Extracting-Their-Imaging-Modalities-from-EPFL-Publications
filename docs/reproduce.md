@@ -2,7 +2,7 @@
 
 # Reproduce the results
 
-Needs the [Setup](setup.md) with `figures.zip` and `models.zip` unzipped. Run from the repository root. Figure images are read from `downloads/`; pass `--images <folder>` if they live elsewhere.
+Needs the [Setup](../README.md#setup) with `figures.zip` and `models.zip` unzipped. Run from the repository root. Figure images are read from `downloads/`; pass `--images <folder>` if they live elsewhere.
 
 ```sh
 # 1. Baselines: frozen encoders + logistic regression (about 15 min on a laptop, features are cached)
