@@ -119,12 +119,8 @@ python tables.py --split val
 python tables.py --split test
 python tables.py --split rare_test
 
-# 5. The figures and validation table of the report, the counts quoted in its text, then the report itself
-python report/make_figures.py
-python report/make_figures.py --corpus   # lab x technique map and corpus numbers, from data/corpus (Dashboard below)
-python report/validation_table.py
-python report/descriptive_counts.py   # add --downloads <folder>/downloads to recount the corpus publications
-cd report && pdflatex report && bibtex report && pdflatex report && pdflatex report
+# 5. Compile the report with pdfLaTeX (IEEEtran and TikZ). Tables, plots and references are in report.tex.
+(cd report && pdflatex report.tex && pdflatex report.tex)
 ```
 
 To retrain instead of using the delivered weights (about one hour on an Apple-silicon laptop; overwrites `data/models/`):
@@ -185,7 +181,7 @@ python pipeline.py all --workers 2 --processes 3 --half
 | `score_corpus.py` | Scores every corpus figure with the dashboard model (fine-tuned SigLIP 2 + BGE) and writes thumbnails. |
 | `dashboard.py` | Streamlit dashboard over those scores (`--data` picks another scored folder). |
 | `pipeline.py` | Runs the whole system on any set of papers: Infoscience download, Docling, figure table, our model, dashboard. |
-| `report/` | LaTeX report, and the scripts that draw its figure, write its validation table and recompute the counts quoted in its text. |
+| `report/` | PDF and self-contained LaTeX source. Tables and plots use the saved results in `metrics/`. |
 | `datasets/` | The dataset: `detection/` and `modality/` tables, `DATASHEET.md`, the labelling rubric in `prompts/`, and the raw model labels in `work/`. |
 | `experiments/dataset/` | Scripts that built the dataset (see below). |
 | `methods/`, `categories/`, `train.py` | Code of the earlier pipeline. The scripts above reuse its helpers (image preprocessing, encoders, classifier heads, calibration); `train.py` itself imports `run.py`, the earlier pipeline's entry point, so both stay in the root. |
