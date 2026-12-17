@@ -12,10 +12,11 @@ A figure is labelled scientific when its probability reaches the confidence set 
 cutoff chosen out of fold), and a technique is assigned when its score reaches 0.60 (technique scores are not
 calibrated probabilities); a scientific image with no technique that high is labelled "Unknown".
 
-Two pages: a gallery, where a figure opens with all its details, and a lab x technique map over every technique,
-where a cell opens its figures. The sidebar filters both by model label, technique, lab, year and text and, for the
-figures of our dataset, by their dataset label: mixed figures (a scientific image combined with plots or diagrams;
-the model does not predict this) and figures on which the model and the dataset disagree.
+Totals head the page. Two pages: a gallery, where a figure opens with all its details, and a lab x technique map
+over every technique, with the number of figures in each cell and totals, where a cell opens its figures. The
+sidebar filters both by model label, technique, lab, year and text and, for the figures of our dataset, by their
+dataset label: mixed figures (a scientific image combined with plots or diagrams; the model does not predict
+this) and figures on which the model and the dataset disagree.
 """
 import argparse
 from pathlib import Path
@@ -35,6 +36,7 @@ _parser.add_argument("--data", type=Path, default=ROOT / "data" / "corpus", help
 DATA = _parser.parse_known_args(sys.argv[1:])[0].data.resolve()
 NAMES = dict(zip(TECHNIQUE_COLUMNS, CATEGORIES))
 TECHNIQUES = [*CATEGORIES, UNKNOWN]
+TOTAL = "Total"                        # row and column of the lab x technique map
 STRICTNESS = 0.60                      # minimum technique score for a technique to be assigned
 PAGE = 24                              # figures per gallery page
 
@@ -364,30 +366,64 @@ def gallery(shown, choice, key, extra=""):
 # Lab x technique map
 # ---------------------------------------------------------------------------------------------------------------
 
+def map_counts(images, labs):
+    """Scientific images per lab and technique over every technique, with a Total row and column.
+
+    Totals count each figure once, so they can be less than the sum of their cells: a figure with several
+    techniques, or from a paper of several labs, appears in each of its cells.
+    """
+    rows = images[["figure_id", "labs", "techniques"]].explode("labs").explode("techniques").dropna(subset=["labs"])
+    rows = rows[rows.labs.isin(labs)]
+    grid = pd.MultiIndex.from_product([labs, TECHNIQUES], names=["lab", "technique"])
+    cells = (rows.groupby(["labs", "techniques"]).figure_id.nunique().rename_axis(["lab", "technique"])
+             .reindex(grid, fill_value=0).rename("figures").reset_index().assign(total=False))
+    per_lab = rows.groupby("labs").figure_id.nunique().reindex(labs, fill_value=0)
+    per_technique = rows.groupby("techniques").figure_id.nunique().reindex(TECHNIQUES, fill_value=0)
+    totals = pd.DataFrame({
+        "lab": [*labs, *[TOTAL] * len(TECHNIQUES), TOTAL],
+        "technique": [*[TOTAL] * len(labs), *TECHNIQUES, TOTAL],
+        "figures": [*per_lab.to_numpy(), *per_technique.to_numpy(), rows.figure_id.nunique()],
+        "total": True,
+    })
+    counts = pd.concat([cells, totals], ignore_index=True)
+    counts["technique"] = counts.technique.map(lambda t: t if t == TOTAL else capital(t))
+    largest = max(1, int(cells.figures.max()))
+    # White numbers on the darker cells and on the totals, dark numbers on the lighter cells.
+    counts["light_text"] = counts.total | (0.3 + 0.7 * (counts.figures / largest) ** 0.5 > 0.6)
+    return counts
+
+
 def lab_technique_map(figures, choice, all_labs):
     """Scientific images per lab and technique, every technique shown; a cell opens its figures."""
     images = select(figures, SimpleNamespace(**{**vars(choice), "show": "Scientific images", "techniques": []}))
     labs = sorted(choice.labs) or all_labs
-    rows = images[["figure_id", "labs", "techniques"]].explode("labs").explode("techniques").dropna(subset=["labs"])
-    grid = pd.MultiIndex.from_product([labs, TECHNIQUES], names=["lab", "technique"])
-    counts = (rows.groupby(["labs", "techniques"]).figure_id.nunique().rename_axis(["lab", "technique"])
-              .reindex(grid, fill_value=0).rename("figures").reset_index())
-    counts["technique"] = counts.technique.map(capital)
-    cell = alt.selection_point(name="cell", fields=["lab", "technique"])
-    chart = alt.Chart(counts).mark_rect(cornerRadius=2).encode(
-        x=alt.X("technique:N", sort=[capital(t) for t in TECHNIQUES], title=None,
+    counts = map_counts(images, labs)
+    cell = alt.selection_point(name="cell", fields=["lab", "technique"], empty=False)
+    base = alt.Chart(counts).encode(
+        x=alt.X("technique:N", sort=[TOTAL, *(capital(t) for t in TECHNIQUES)], title=None,
                 axis=alt.Axis(labelAngle=-40, labelLimit=240, labelOverlap=False, orient="top")),
-        y=alt.Y("lab:N", sort=labs, title=None, axis=alt.Axis(labelOverlap=False)),
-        color=alt.condition(alt.datum.figures == 0, alt.value("rgba(148, 163, 184, 0.15)"),
-                            alt.Color("figures:Q", legend=None,
-                                      scale=alt.Scale(scheme={"name": "blues", "extent": [0.3, 1]}, type="sqrt"))),
-        opacity=alt.condition(cell, alt.value(1.0), alt.value(0.35)),
+        y=alt.Y("lab:N", sort=[TOTAL, *labs], title=None, axis=alt.Axis(labelOverlap=False)),
         tooltip=[alt.Tooltip("lab:N", title="Lab"), alt.Tooltip("technique:N", title="Technique"),
-                 alt.Tooltip("figures:Q", title="Scientific images")],
-    ).add_params(cell).properties(height=alt.Step(18)).configure_view(stroke=None)
-    st.caption("Scientific images by lab and technique; darker cells hold more figures, faint cells none. A figure "
-               "with several techniques, or from a paper of several labs, appears in each cell. The sidebar's "
-               "confidence, lab, dataset, year and search filters apply. Click a cell to see its figures below.")
+                 alt.Tooltip("figures:Q", title="Scientific images", format=",")],
+    )
+    largest = max(1, int(counts[~counts.total].figures.max()))      # totals left out of the colour scale
+    color = alt.condition(alt.datum.total, alt.value("#475569"), alt.Color(
+        "figures:Q", legend=None,
+        scale=alt.Scale(scheme={"name": "blues", "extent": [0.3, 1]}, type="sqrt", domain=[0, largest], clamp=True)))
+    rects = base.mark_rect(cornerRadius=2, stroke="#dc2626").encode(
+        color=color,
+        opacity=alt.condition(alt.datum.figures == 0, alt.value(0.12), alt.value(1.0)),   # empty cells stay faint
+        strokeWidth=alt.condition(cell, alt.value(2.5), alt.value(0)),                   # the chosen cell
+    ).add_params(cell)
+    numbers = base.mark_text(fontSize=10).encode(
+        text=alt.Text("figures:Q", format=","),
+        color=alt.condition(alt.datum.light_text, alt.value("white"), alt.value("#0f172a")),
+    ).transform_filter(alt.datum.figures > 0)
+    chart = (rects + numbers).properties(height=alt.Step(20)).configure_view(stroke=None)
+    st.caption("Number of scientific images by lab and technique; empty cells hold none. A figure with several "
+               "techniques, or from a paper of several labs, appears in each of its cells; the Total row and column "
+               "count each figure once. The sidebar's confidence, lab, dataset, year and search filters apply. "
+               "Click a cell, or a total, to see its figures below.")
     event = st.altair_chart(chart, on_select="rerun", selection_mode="cell", key="map", width="stretch")
     picked = (event or {}).get("selection", {}).get("cell") or []
     if not picked:
@@ -396,9 +432,22 @@ def lab_technique_map(figures, choice, all_labs):
     if lab is None or technique is None:
         return
     name = {capital(t): t for t in TECHNIQUES}.get(technique, technique)
-    st.subheader(f"{lab} · {technique}")
-    shown = images[images.labs.map(lambda l: lab in l) & images.techniques.map(lambda t: name in t)]
-    gallery(shown, choice, "map", extra=f"{lab}|{name}")
+    keep = images.labs.map(lambda l: not set(l).isdisjoint(labs)) if lab == TOTAL else images.labs.map(
+        lambda l: lab in l)
+    if technique != TOTAL:
+        keep &= images.techniques.map(lambda t: name in t)
+    st.subheader(f"{'All labs' if lab == TOTAL else lab} · {'all techniques' if technique == TOTAL else technique}")
+    gallery(images[keep], choice, "map", extra=f"{lab}|{name}")
+
+
+def totals(figures, shown, confidence):
+    corpus, scientific, matching, papers, labs = st.columns(5)
+    corpus.metric("Figures in the corpus", f"{len(figures):,}")
+    scientific.metric("Scientific images", f"{int(figures.scientific.sum()):,}",
+                      help=f"Figures of the corpus with a probability of at least {confidence:.3f}.")
+    matching.metric("Figures matching the filters", f"{len(shown):,}")
+    papers.metric("Their papers", f"{shown.paper_id.nunique():,}")
+    labs.metric("Their labs", f"{len({lab for labs in shown.labs for lab in labs}):,}")
 
 
 def main():
@@ -415,9 +464,11 @@ def main():
     corpus = load_corpus()
     choice = sidebar(corpus)
     figures = labelled(choice.confidence)
+    shown = select(figures, choice)
+    totals(figures, shown, choice.confidence)
     tab_gallery, tab_map = st.tabs(["Gallery", "Lab × technique"])
     with tab_gallery:
-        gallery(select(figures, choice), choice, "gallery")
+        gallery(shown, choice, "gallery")
     with tab_map:
         lab_technique_map(figures, choice, sorted({lab for labs in corpus.labs for lab in labs}))
 
