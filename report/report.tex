@@ -187,6 +187,8 @@ The benefit varied by technique (Fig.~\ref{fig:class}). Adding captions increase
 \subsection{How do detection errors affect technique labels?}
 Missed figures never reach the search results. Across all 565 extracted test figures, applying both stages reduced the caption model's technique micro-F1 from 0.662 to 0.624. It recovered 138 of 236 reference labels and added 68 incorrect ones.
 
+All 16 missed figures came from the 155 that combined acquired images with other content, such as plots or diagrams. The detector found 35 of the 36 figures with multiple reference techniques. After both stages, the predicted set matched the reference exactly for 9 of these 36 figures (25\%), compared with 78 of 157 figures with a single technique (50\%).
+
 \subsection{Qualitative error analysis}
 We ran fine-tuned SigLIP~2 with BGE on the four test figures in Fig.~\ref{fig:cases}. We used the final model's decision thresholds of 0.331 for scientific image detection and 0.60 for technique classification. We selected these examples to examine how the model handles simulations, captions and figures containing several techniques.
 
@@ -243,6 +245,8 @@ The model missed spectroscopic imaging in all four test figures with this label.
 \newpage
 
 \section{Discussion}
+For figures showing several techniques, most errors arose after detection. A figure can therefore appear in searches for one technique and remain invisible to researchers looking for another. For example, a search for electron microscopy would retrieve Fig.~\ref{fig:cases}(d), while a search for spectroscopic imaging would miss its elemental maps. Lowering the detection threshold alone cannot recover these missing labels.
+
 \subsection{Searching EPFL publications}
 We applied the model with captions to 34,305 figures from 4,973 papers across 38 labs, with up to ten figures per paper. We chose this variant for the dashboard after comparing test results. The dashboard lets users filter by lab, year and technique and open the source paper. We evaluated the classifiers on labelled figures. We did not measure search quality on this collection.
 
@@ -251,7 +255,7 @@ To expand the index, \texttt{python pipeline.py all} downloads accessible papers
 \subsection{Limitations and future work}
 Our scores measure agreement with labels from Claude Haiku and Opus (Appendix~A). The annotators also saw captions, so they may favor predictions based on the same words. Text was unavailable for 23 of the 194 positive figures. Independent expert review would help establish when the caption actually identifies the instrument used.
 
-Eight families have fewer than five test positives. Infrared imaging, remote sensing and astronomy have none. We grouped related techniques into 16 families because some individual techniques had few examples. With more labels, we would link each panel to its caption fragment and distinguish, for example, scanning from transmission electron microscopy. We would then ask researchers to judge the first ten results for each query.
+Eight families have fewer than five test positives. We grouped related techniques into 16 families because some individual techniques had few examples. With more labels, we would link each panel to its caption fragment and distinguish, for example, scanning from transmission electron microscopy. We would then ask researchers to judge the first ten results for each query.
 
 \section{Conclusion}
 We built a tool that lets researchers search EPFL publications by the imaging techniques visible in their figures. Fine-tuning reduced detection errors, and captions helped identify the full set of techniques in more figures. Performance still varies across techniques. Showing the original figure and linking to the paper lets users check the evidence behind each result.
