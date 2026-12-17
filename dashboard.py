@@ -5,7 +5,8 @@
 
 Reads the scores written by score_corpus.py in data/corpus/ (scores.parquet: every corpus figure, with the
 probability that it is scientific and 16 technique scores; thumbs/: their thumbnails), the paper details of
-data/corpus_manifest.parquet and, for the figures that are in our dataset, the dataset's labels in datasets/.
+data/corpus_manifest.parquet (or of its copy data/corpus/corpus_manifest.parquet, delivered in dashboard.zip) and,
+for the figures that are in our dataset, the dataset's labels in datasets/.
 
 Each figure is shown with the model's label: scientific image or not and, for a scientific image, its techniques.
 A figure is labelled scientific when its probability reaches the confidence set in the sidebar (default 0.331, the
@@ -53,8 +54,9 @@ def partial():
 
 
 def manifest_file():
-    return next((f for f in (DATA.parent / "corpus_manifest.parquet", ROOT / "data" / "corpus_manifest.parquet")
-                 if f.exists()), None)
+    # The last one is the copy delivered in dashboard.zip, so the dashboard shows paper details without figures.zip.
+    return next((f for f in (DATA.parent / "corpus_manifest.parquet", ROOT / "data" / "corpus_manifest.parquet",
+                             DATA / "corpus_manifest.parquet") if f.exists()), None)
 
 
 @st.cache_data(ttl=600)
