@@ -34,7 +34,7 @@ To index the imaging techniques used across EPFL, we started from the EPFL Cente
 Automatic PDF extraction also captures non-figure graphics such as tiny icons, decorative elements, and recurring publisher logos or license badges. To remove this boilerplate, we discarded crops smaller than 100 pixels on either side and used perceptual hashes (compact visual fingerprints for matching near-identical images) to remove recurring graphics appearing in three or more papers.
 
 \subsection{Building the training, validation, and test sets}
-Because Infoscience provides no figure-level annotations, we constructed a labelled dataset to benchmark pretrained models, fine-tune the strongest one, and evaluate performance. For modality classification, we defined 16 pre-set imaging categories designed to cover the diversity of scientific images observed across the 38 laboratories, grouping related sub-techniques into broader families (such as fluorescence, optical, electron microscopy, MRI, X-ray, gel/blot, and spectroscopy). Publication volume varies widely across laboratories, so to ensure diverse coverage across all 38 labs and publication years rather than letting the largest labs dominate, we sampled up to 15 papers per lab across years. We split the sampled papers 70/15/15 into training, validation, and test sets, keeping every paper in a single split and removing near-duplicate figures across splits to prevent data leakage (Table~\ref{tab:data}). After labelling (Section~\ref{sec:labelling}), 812 of the 2,635 training figures contained scientific images. To boost rare techniques, we added 110 caption-matched figures from unsampled papers to modality training only (922 total).
+Because Infoscience provides no figure-level annotations, we constructed a labelled dataset to benchmark pretrained models, fine-tune the strongest one, and evaluate performance. For modality classification, we defined 16 pre-set imaging categories designed to cover the diversity of scientific images observed across the 38 laboratories, grouping related sub-techniques into broader families (such as fluorescence, optical, electron microscopy, MRI, X-ray, gel/blot, and spectroscopy); Appendix~\ref{app:categories} shows an example of each. Publication volume varies widely across laboratories, so to ensure diverse coverage across all 38 labs and publication years rather than letting the largest labs dominate, we sampled up to 15 papers per lab across years. We split the sampled papers 70/15/15 into training, validation, and test sets, keeping every paper in a single split and removing near-duplicate figures across splits to prevent data leakage (Table~\ref{tab:data}). After labelling (Section~\ref{sec:labelling}), 812 of the 2,635 training figures contained scientific images. To boost rare techniques, we added 110 caption-matched figures from unsampled papers to modality training only (922 total).
 
 \begin{table}[!ht]
 \caption{Number of figures used for each task.}
@@ -295,14 +295,58 @@ Use \texttt{{-}{-}split val} for validation. The README lists the commands for f
 \label{app:qualitative}
 Figure~\ref{fig:cases} provides four concrete test-set examples from our final caption-fused SigLIP~2 + BGE pipeline (detection cutoff 0.331; technique cutoff 0.60), illustrating mixed-figure detection, simulation false positives, caption rescue from \unk{}, and multi-technique panel interference.
 
-% Optional: uncomment once a 4x4 grid of representative crops for the 16 modality families
-% is exported (e.g., report/categories_examples.pdf, one page per category or a single 4x4 PDF).
-% \begin{figure*}[!t]
-% \centering
-% \includegraphics[width=\textwidth]{categories_examples.pdf}
-% \caption{Representative EPFL figure crop for each of the 16 pre-set imaging modality families.}
-% \label{fig:categories}
-% \end{figure*}
+\section{Examples of the imaging categories}
+\label{app:categories}
+To give an idea of the figures behind each category, Fig.~\ref{fig:categories} shows one clear example for each of the 16 imaging categories. We picked each by hand among labelled figures on which Claude Haiku and Claude Opus agreed and that show a single technique. The histology example also carries the optical imaging label, because stained tissue sections are imaged with a light microscope, and we cropped the spectroscopic example to its elemental maps, removing an electron microscopy panel.
+
+% Docling crops from figures.zip, one per page of categories.pdf in panel order.
+% (a) 597e5ff4-1906-4d91-be74-d50e8e37e95a_fig08
+% (b) 185f53bf-4f38-4fcc-9205-2b81119c1844_fig05
+% (c) 8134ba72-f89c-4341-9365-dacb45041a8b_fig10
+% (d) 6337373e-d920-4af9-94ec-c33947bbbdcc_fig10
+% (e) fba20c77-fd96-47f8-b27c-ab727f31ba8e_fig02
+% (f) d09f112c-9801-4202-985b-96f67136118e_fig06
+% (g) e0840abc-60b8-4b1f-8e16-1a11c665d8a1_fig28
+% (h) 27686de1-bf25-44a4-bbb7-e35862450cce_fig12
+% (i) e307a3a4-46a7-48a5-b444-c337e7754ff0_fig03
+% (j) 002ddf31-aaf1-4212-8f60-ce6aadbf1273_fig06
+% (k) b312cf63-417d-4d6d-9d51-914c199dd4d2_fig07
+% (l) 329c7773-fae2-4d78-b0c5-2289751aee43_fig08
+% (m) b8225278-9fd7-44cd-9d09-bf5e5faf1867_fig05
+% (n) a3cfb27f-3f84-442e-b466-f938287ef5a9_fig11
+% (o) 068100e4-67bd-4e80-af83-61925d463fb0_fig06
+% (p) 6337373e-d920-4af9-94ec-c33947bbbdcc_fig13
+\begin{figure*}[!t]
+\centering
+\newcommand{\catpanel}[3]{%
+\begin{minipage}[t]{0.235\textwidth}
+\centering
+\begin{minipage}[c][43mm][c]{\linewidth}
+\centering
+\includegraphics[page=#1,width=\linewidth,height=42mm,keepaspectratio]{categories.pdf}
+\end{minipage}\par\smallskip
+{\color{ink}\bfseries\footnotesize #2\par}
+{\scriptsize\color{black!75}#3\par}
+\end{minipage}}
+\catpanel{1}{(a) Fluorescence imaging}{\href{https://doi.org/10.1016/j.cels.2026.101708}{Eck et al., 2026}, Suppl.~Fig.~2}\hfill
+\catpanel{2}{(b) Optical imaging}{\href{https://doi.org/10.1111/gbi.70019}{Moore et al., 2025}, Fig.~1}\hfill
+\catpanel{3}{(c) Electron microscopy}{\href{https://doi.org/10.1515/nanoph-2022-0512}{Dinc et al., 2023}, Fig.~7b}\hfill
+\catpanel{4}{(d) Natural images}{\href{https://doi.org/10.1364/OPTICA.386574}{Morimoto et al., 2020}, Fig.~8}\par\medskip
+\catpanel{5}{(e) X-ray imaging}{\href{https://doi.org/10.1016/j.tmater.2026.100092}{Shirani et al., 2026}, Fig.~1}\hfill
+\catpanel{6}{(f) Spectroscopic imaging}{\href{https://doi.org/10.1016/j.ultramic.2024.113981}{Chen et al., 2024}, Fig.~1}\hfill
+\catpanel{7}{(g) Scanning probe microscopy}{\href{https://doi.org/10.1007/s12213-025-00194-3}{Asmari et al., 2025}, Fig.~16}\hfill
+\catpanel{8}{(h) Magnetic resonance imaging}{\href{https://doi.org/10.1002/mrm.70617}{Montemayor et al., 2026}, Fig.~9}\par\medskip
+\catpanel{9}{(i) Gel or blot imaging}{\href{https://doi.org/10.1038/s41598-019-48421-9}{Lahaie et al., 2019}, Fig.~2}\hfill
+\catpanel{10}{(j) Histology}{\href{https://doi.org/10.1016/j.neurobiolaging.2008.08.019}{Miklossy et al., 2010}, Fig.~5}\hfill
+\catpanel{11}{(k) Diffraction patterns}{\href{https://doi.org/10.1038/s41467-018-04116-9}{Seuring et al., 2018}, Fig.~6}\hfill
+\catpanel{12}{(l) Infrared imaging}{\href{https://doi.org/10.1039/C9TA12032G}{Razera et al., 2020}, Fig.~S6}\par\medskip
+\catpanel{13}{(m) Signal maps}{\href{https://doi.org/10.1016/j.addma.2026.105299}{Nasab et al., 2026}, p.~15}\hfill
+\catpanel{14}{(n) Remote sensing}{\href{https://doi.org/10.1109/jstars.2026.3702922}{Zhao et al., 2026}, Fig.~8}\hfill
+\catpanel{15}{(o) Astronomy}{\href{https://doi.org/10.1051/0004-6361/202450970}{Jarret et al., 2025}, Fig.~4}\hfill
+\catpanel{16}{(p) Depth imaging}{\href{https://doi.org/10.1364/OPTICA.386574}{Morimoto et al., 2020}, Fig.~11}
+\caption{One example figure per imaging category, resized for display; (f) is cropped to its elemental maps. Each source is linked under its panel. All are under CC BY except (b) CC BY-NC-ND and (e) CC BY-NC; (j) comes from an article that is not openly licensed and is reproduced for illustration only.}
+\label{fig:categories}
+\end{figure*}
 
 \end{document}
 
