@@ -3,11 +3,14 @@
 No model, image or network is needed.
 """
 import json
+from pathlib import Path
+import sys
 from types import SimpleNamespace
 import unittest
 
 import numpy as np
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from common import (ROOT, TECHNIQUE_COLUMNS, bootstrap_interval, caption_text, check_paper_disjoint, exact_match,
                        f1, load_split, macro_f1, micro_f1, paired_difference)
 

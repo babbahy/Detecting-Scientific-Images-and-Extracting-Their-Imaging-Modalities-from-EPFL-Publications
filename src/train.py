@@ -666,7 +666,7 @@ def evaluate(args):
         if args.dataset:
             raise ValueError("--resume is only available for the fixed benchmark.")
         signature = hashlib.sha256()
-        for source in ("train.py", "methods/current.py", "categories/head.py", "uv.lock"):
+        for source in ("src/train.py", "src/methods/current.py", "src/categories/head.py", "uv.lock"):
             signature.update((ROOT / source).read_bytes())
         signature.update(json.dumps([checkpoints, str(detector.device), args.batch_size],
                                     sort_keys=True).encode())

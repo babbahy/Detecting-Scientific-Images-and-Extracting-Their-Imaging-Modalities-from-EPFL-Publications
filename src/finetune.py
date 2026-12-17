@@ -11,8 +11,8 @@ Everything that is tuned (probability calibration, cutoffs, caption fusion) is f
 predictions. Captions never enter the fine-tuning: a caption-only logistic regression on frozen BGE features is
 combined with the image score afterwards by a three-parameter logistic regression per output.
 
-  python finetune.py fit                       # train, then score validation
-  python finetune.py evaluate --split test     # single final evaluation, from the saved models
+  python src/finetune.py fit                       # train, then score validation
+  python src/finetune.py evaluate --split test     # single final evaluation, from the saved models
 
 Figure images are read from `downloads/` in this folder unless `--images` names another root. `evaluate` needs
 only the held-out figures and the files written by `fit` in data/models/.

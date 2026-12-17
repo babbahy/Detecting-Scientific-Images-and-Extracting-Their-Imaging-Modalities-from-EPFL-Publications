@@ -7,15 +7,15 @@ weights, i.e. the logistic regressions that initialise the fine-tuned head (fine
 fitted on all training figures. Its cutoff is chosen like the fine-tuned model's, by out-of-fold micro-F1 on the
 training figures (without rare-technique top-up figures). Nothing is trained on the held-out splits.
 
-  python ablation.py            # writes metrics/ablation/{val,test,rare_test}.json
-  python ablation.py --folds    # detection ROC AUC of each fold model alone (metrics/ablation/single_folds.json)
-  python ablation.py --wider-c     # frozen detectors of all three encoders with the best C of the wider grid (wider_c.json)
-  python ablation.py --enrichment  # technique heads with and without the 110 rare-technique figures (enrichment.json)
-  python ablation.py --rules    # baselines without learning: Docling's figure label, caption keywords (rules.json)
-  python ablation.py --fitting  # train vs out-of-fold AUC along C, validation scores vs training size (fitting.json)
-  python ablation.py --overlap  # test scores on papers absent from labeled_data/
+  python src/ablation.py            # writes metrics/ablation/{val,test,rare_test}.json
+  python src/ablation.py --folds    # detection ROC AUC of each fold model alone (metrics/ablation/single_folds.json)
+  python src/ablation.py --wider-c     # frozen detectors of all three encoders with the best C of the wider grid (wider_c.json)
+  python src/ablation.py --enrichment  # technique heads with and without the 110 rare-technique figures (enrichment.json)
+  python src/ablation.py --rules    # baselines without learning: Docling's figure label, caption keywords (rules.json)
+  python src/ablation.py --fitting  # train vs out-of-fold AUC along C, validation scores vs training size (fitting.json)
+  python src/ablation.py --overlap  # test scores on papers absent from labeled_data/
                                    #   (metrics/ablation/overlap.json, from the saved predictions)
-  python ablation.py --checks   # three checks on frozen features, no GPU (metrics/ablation/checks.json):
+  python src/ablation.py --checks   # three checks on frozen features, no GPU (metrics/ablation/checks.json):
                                    #   a stricter cutoff instead of milder weights, a wider C grid for detection,
                                    #   and paired tests SigLIP 2 vs DINOv2 and fine-tuned vs frozen SigLIP 2 + BGE
 

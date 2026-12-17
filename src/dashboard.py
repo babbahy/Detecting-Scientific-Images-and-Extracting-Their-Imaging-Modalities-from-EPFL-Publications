@@ -1,7 +1,7 @@
 """Browse the figures of EPFL publications with the labels our model gave them.
 
-  streamlit run dashboard.py
-  streamlit run dashboard.py -- --data data/demo/data/corpus     # papers scored by `pipeline.py --work data/demo`
+  streamlit run src/dashboard.py
+  streamlit run src/dashboard.py -- --data data/demo/data/corpus     # papers scored by `pipeline.py --work data/demo`
 
 Reads the scores written by score_corpus.py in data/corpus/ (scores.parquet: every corpus figure, with the
 probability that it is scientific and 16 technique scores; thumbs/: their thumbnails), the paper details of
@@ -31,7 +31,7 @@ import streamlit as st
 from categories.head import CATEGORIES, UNKNOWN
 from common import DATASET, TECHNIQUE_COLUMNS
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]   # the repository root (this file is in src/)
 _parser = argparse.ArgumentParser()
 _parser.add_argument("--data", type=Path, default=ROOT / "data" / "corpus", help="Folder written by score_corpus.py")
 DATA = _parser.parse_known_args(sys.argv[1:])[0].data.resolve()
@@ -456,8 +456,8 @@ def main():
     st.set_page_config(page_title="Figures of EPFL publications", layout="wide")
     st.title("Figures of EPFL publications")
     if not (DATA / "scores.parquet").exists() and not partial():
-        st.info(f"No scores in {DATA}. Score the corpus first: `python score_corpus.py`, or run "
-                "`python pipeline.py` (see its help).")
+        st.info(f"No scores in {DATA}. Score the corpus first: `python src/score_corpus.py`, or run "
+                "`python src/pipeline.py` (see its help).")
         st.stop()
     st.caption("Each figure with the label our model gave it. Filter by label, technique, lab, mixed or labelled "
                "figures in the sidebar.")

@@ -17,7 +17,7 @@ from torch.nn.functional import normalize
 
 from categories.head import CategoryHead, select, caption_evidence
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]   # the repository root (this file is in src/methods/)
 IMAGE_MODEL = "google/siglip2-so400m-patch14-384"
 IMAGE_REVISION = "e8e487298228002f3d8a82e0cd5c8ea9c567f57f"
 TEXT_MODEL = "BAAI/bge-small-en-v1.5"

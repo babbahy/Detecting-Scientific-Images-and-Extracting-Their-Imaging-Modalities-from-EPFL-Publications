@@ -16,7 +16,7 @@ from scipy.special import expit
 from sklearn.linear_model import LogisticRegression
 from sklearn.preprocessing import StandardScaler
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from finetune import (TECHNIQUE_CUTOFFS, best_technique_cutoff, fit_fusion, fused_probabilities,  # noqa: E402
                          head_from_frozen_features, positive_weights)
 

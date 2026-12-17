@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]   # the repository root (this file is in src/)
 DOWNLOADS = ROOT / "downloads"
 INGEST = ROOT / "data" / "ingest"
 INVENTORY = INGEST / "infoscience_inventory.json"
@@ -166,7 +166,7 @@ def paper_directories(papers=None, public_only=False):
 
 
 def discover(session, public_only, refresh):
-    units = list(dict.fromkeys((ROOT / "units.txt").read_text().split()))
+    units = list(dict.fromkeys((ROOT / "config" / "units.txt").read_text().split()))
     scope = {"units": units, "public_only": public_only, "selection": "all_publications"}
     saved = json.loads(INVENTORY.read_text()) if INVENTORY.exists() and not refresh else {}
     per_unit = saved["publications"] if saved.get("scope") == scope else {}

@@ -9,7 +9,7 @@ import uuid
 from pathlib import Path
 from unittest import mock
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import download_papers_infoscience_api as infoscience  # noqa: E402
 import pipeline  # noqa: E402

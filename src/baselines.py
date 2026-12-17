@@ -10,8 +10,8 @@ Every encoder is frozen. A logistic regression is fitted on its pooled features,
 Rows: `resnet50`, `dinov2` and `siglip2` use the image only; `bge` uses the caption and in-text mentions only;
 `siglip2+bge` concatenates the two frozen vectors.
 
-  python baselines.py
-  python baselines.py --backbones bge siglip2+bge
+  python src/baselines.py
+  python src/baselines.py --backbones bge siglip2+bge
 
 Figure images are read from `downloads/` in this folder unless `--images` names another root.
 `--split test` is for the single final evaluation.

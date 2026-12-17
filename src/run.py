@@ -24,7 +24,7 @@ from PIL import Image
 from categories.head import CATEGORIES, UNKNOWN
 from download_papers_infoscience_api import REPORT, download, find_pdfs, paper_directories, write_json
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]   # the repository root (this file is in src/)
 DATA = ROOT / "data"
 APP_DIR = DATA / "app"
 DB_PATH = APP_DIR / "bioimg.duckdb"
@@ -327,7 +327,7 @@ def score_corpus(frame, model_dir, device, offline, batch_size, checkpoints):
     CACHE.parent.mkdir(parents=True, exist_ok=True)
     frame = frame.copy()
     scorer = hashlib.sha256()
-    for source in ("methods/current.py", "categories/head.py"):
+    for source in ("src/methods/current.py", "src/categories/head.py"):
         scorer.update((ROOT / source).read_bytes())
     scorer.update(json.dumps(checkpoints, sort_keys=True).encode())
     scorer.update(str(get_device(device)).encode())
@@ -408,7 +408,7 @@ def publish(frame, failed, scope_inventory):
 
 
 def launch():
-    subprocess.run([sys.executable, "-m", "streamlit", "run", str(ROOT / "run.py"),
+    subprocess.run([sys.executable, "-m", "streamlit", "run", str(ROOT / "src" / "run.py"),
                     "--server.address", "127.0.0.1", "--", "--serve-dashboard"], cwd=ROOT, check=True)
 
 
@@ -478,7 +478,7 @@ def serve_dashboard():
     st.title("Scientific figures in EPFL publications")
     db_path = Path(os.environ.get("BIOIMG_DB", DB_PATH))
     if not db_path.exists():
-        st.info("Build the dashboard with `uv run python run.py`.")
+        st.info("Build the dashboard with `uv run python src/run.py`.")
         st.stop()
 
 

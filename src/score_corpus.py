@@ -5,9 +5,9 @@ fitted.joblib): the mean logit of the five fold models of each task, Platt scali
 caption fusion. For every figure it stores the probability that the figure is scientific and one score per technique.
 It stores scores, not decisions: the dashboard applies the thresholds the user picks.
 
-  python score_corpus.py --check val --images <folder with downloads/>   # same numbers as finetune.py on val
-  python score_corpus.py --images <folder with downloads/>               # all figures of data/corpus_manifest.parquet
-  python score_corpus.py --manifest <work>/data/corpus_manifest.parquet --out <work>/data/corpus   # see pipeline.py
+  python src/score_corpus.py --check val --images <folder with downloads/>   # same numbers as finetune.py on val
+  python src/score_corpus.py --images <folder with downloads/>               # all figures of data/corpus_manifest.parquet
+  python src/score_corpus.py --manifest <work>/data/corpus_manifest.parquet --out <work>/data/corpus   # see pipeline.py
 
 The corpus run works in chunks and resumes where it stopped; it also writes a 256-pixel thumbnail of each figure for
 the dashboard gallery. Outputs go to data/corpus/: scores.parquet (corpus), val_scores.parquet (validation split,
@@ -232,7 +232,7 @@ def main():
     if missing:
         raise SystemExit(f"Model weights missing in {MODELS} ({len(missing)} of {len(needed)} files). Unzip "
                          "models.zip in the repository root (README, Setup), or retrain with "
-                         "`python finetune.py fit` (needs the figures of figures.zip).")
+                         "`python src/finetune.py fit` (needs the figures of figures.zip).")
     device = get_device(args.device)
     model = DashboardModel(device, args.offline, args.batch_size, half=args.half)
     if args.check:

@@ -1,7 +1,7 @@
 """Write the result tables as Markdown from the metrics JSON files.
 
-  python tables.py              # validation tables
-  python tables.py --split test
+  python src/tables.py              # validation tables
+  python src/tables.py --split test
 
 Reads metrics/baselines/<split>.json and, when present, metrics/finetuned/<split>.json, and writes
 metrics/results_<split>.md. Brackets are 95% intervals from resampling held-out papers.

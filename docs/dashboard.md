@@ -18,7 +18,7 @@ Search quality across the collection has not been evaluated.
 The scores are already computed in `data/corpus/`, delivered in `dashboard.zip` (see [Setup](../README.md#setup)):
 
 ```sh
-streamlit run dashboard.py
+streamlit run src/dashboard.py
 ```
 
 To score a new collection, follow the [Full pipeline](pipeline.md). The distributed snapshot includes up to ten figures per paper. The pipeline processes all eligible figures, so a new run can yield different counts.

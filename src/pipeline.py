@@ -3,17 +3,17 @@
 Needs the repository set up (`uv sync`), our trained model in data/models/ (unzip models.zip), and, to download
 papers, an Infoscience API token in .env (copy .env.example). Every step resumes where it stopped.
 
-  python pipeline.py all                  # every paper of the labs in units.txt, then opens the dashboard
-  python pipeline.py all --work data/demo --units LBEN --papers 3 --new-only --max-pages 30    # a few-minute check
+  python src/pipeline.py all                  # every paper of the labs in config/units.txt, then opens the dashboard
+  python src/pipeline.py all --work data/demo --units LBEN --papers 3 --new-only --max-pages 30    # a few-minute check
 
 Or step by step:
-  python pipeline.py download             # PDFs and metadata from Infoscience (--units, --papers, --new-only, --max-pages)
-  python pipeline.py add paper.pdf --uuid <uuid> --unit LBEN   # instead of download: a PDF saved from a browser
-  python pipeline.py convert              # Docling: figure images, captions and text (--workers)
-  python pipeline.py manifest             # one row per figure: drops tiny figures and duplicates, links citing sentences
-  python pipeline.py score                # our model: P(scientific) and 16 technique scores (--processes, --half)
-  python pipeline.py dashboard            # Streamlit dashboard over the scores
-  python pipeline.py status               # what each step has produced so far
+  python src/pipeline.py download             # PDFs and metadata from Infoscience (--units, --papers, --new-only, --max-pages)
+  python src/pipeline.py add paper.pdf --uuid <uuid> --unit LBEN   # instead of download: a PDF saved from a browser
+  python src/pipeline.py convert              # Docling: figure images, captions and text (--workers)
+  python src/pipeline.py manifest             # one row per figure: drops tiny figures and duplicates, links citing sentences
+  python src/pipeline.py score                # our model: P(scientific) and 16 technique scores (--processes, --half)
+  python src/pipeline.py dashboard            # Streamlit dashboard over the scores
+  python src/pipeline.py status               # what each step has produced so far
 
 Files, under --work (default: the repository root):
   downloads/<lab>/<paper uuid>/   the PDF, meta.json and docling/ (figures/, figures.json, markdown)
@@ -31,7 +31,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]   # the repository root (this file is in src/)
 DATASET = ROOT / "datasets"
 MODELS = ROOT / "data" / "models"
 
@@ -95,7 +95,7 @@ def infoscience_sessions():
     if not token:
         print("No INFOSCIENCE_TOKEN in .env: trying public access. If Infoscience answers with a CAPTCHA, copy "
               ".env.example to .env and add a token (the file says how to get one), or save PDFs from a browser and "
-              "use `python pipeline.py add`.", flush=True)
+              "use `python src/pipeline.py add`.", flush=True)
         return public, public
     authenticated.headers["Authorization"] = f"Bearer {token}"
     if not infoscience.get_json(authenticated, f"{infoscience.BASE}/authn/status").get("authenticated"):
@@ -148,10 +148,10 @@ def fetch_paper(item, unit, ws, public, active, max_pages, report):
 def download(args, ws):
     import download_papers_infoscience_api as infoscience
 
-    known = list(dict.fromkeys((ROOT / "units.txt").read_text().split()))
+    known = list(dict.fromkeys((ROOT / "config" / "units.txt").read_text().split()))
     units = args.units or known
     for unit in set(units) - set(known):
-        print(f"Note: {unit} is not in units.txt")
+        print(f"Note: {unit} is not in config/units.txt")
     public, active = infoscience_sessions()
     skip = dataset_papers() if args.new_only else set()
     have = {folder.name: folder for folder in ws.papers() if (folder / "meta.json").exists()}
@@ -333,7 +333,7 @@ def score(args, ws):
     options += ["--offline"] * args.offline + ["--half"] * args.half + (["--device", args.device] if args.device else [])
     final, started = ws.scores / "scores.parquet", time.time()
     for _ in range(2):        # a second pass picks up chunks left by a process that stopped early
-        processes = [subprocess.Popen([sys.executable, str(ROOT / "score_corpus.py"), *options], cwd=ROOT)
+        processes = [subprocess.Popen([sys.executable, str(ROOT / "src" / "score_corpus.py"), *options], cwd=ROOT)
                      for _ in range(args.processes)]
         for process in processes:
             process.wait()
@@ -352,7 +352,7 @@ def dashboard(args, ws):
         raise SystemExit(f"No scores in {ws.scores}. Run `score` first.")
     print(f"Dashboard on http://localhost:{args.port} (Ctrl-C to stop)", flush=True)
     try:
-        subprocess.run([sys.executable, "-m", "streamlit", "run", str(ROOT / "dashboard.py"), "--server.port",
+        subprocess.run([sys.executable, "-m", "streamlit", "run", str(ROOT / "src" / "dashboard.py"), "--server.port",
                         str(args.port), "--server.headless", "true", "--", "--data", str(ws.scores)], cwd=ROOT)
     except KeyboardInterrupt:
         pass
@@ -392,7 +392,7 @@ def main(argv=None):
     common.add_argument("--work", type=Path, default=ROOT,
                         help="Folder for papers and outputs, inside the repository (default: the repository root)")
     fetching = argparse.ArgumentParser(add_help=False)
-    fetching.add_argument("--units", nargs="+", help="Labs to download (default: all of units.txt)")
+    fetching.add_argument("--units", nargs="+", help="Labs to download (default: all of config/units.txt)")
     fetching.add_argument("--papers", type=int, help="At most this many papers per lab, newest first (default: all)")
     fetching.add_argument("--new-only", action="store_true", help="Skip papers of the labelled dataset")
     fetching.add_argument("--max-pages", type=int, help="Skip longer PDFs (theses can take minutes in Docling)")
@@ -417,7 +417,7 @@ def main(argv=None):
     hand = steps.add_parser("add", parents=[common], help="Use a PDF saved from a browser")
     hand.add_argument("pdf", type=Path)
     hand.add_argument("--uuid", help="Publication id, the last part of its Infoscience link")
-    hand.add_argument("--unit", help="Lab, as in units.txt")
+    hand.add_argument("--unit", help="Lab, as in config/units.txt")
     hand.add_argument("--title")
     hand.add_argument("--year", type=int)
     steps.add_parser("convert", parents=[common, converting], help="Docling: figures, captions and text")

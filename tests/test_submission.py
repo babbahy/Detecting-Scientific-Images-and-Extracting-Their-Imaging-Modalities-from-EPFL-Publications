@@ -3,6 +3,7 @@ import hashlib
 from io import BytesIO
 import json
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import Mock, patch
@@ -10,7 +11,8 @@ from unittest.mock import Mock, patch
 import numpy as np
 import pandas as pd
 
-from categories.head import CATEGORIES, UNKNOWN, CategoryHead, caption_evidence, select, targets
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+from categories.head import CATEGORIES, UNKNOWN, CategoryHead, caption_evidence, select, targets  # noqa: E402
 from download_papers_infoscience_api import get
 from methods.current import ROOT, load_head, verify_artifacts
 from run import index_mentions, near_dup_clusters

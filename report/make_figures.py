@@ -141,7 +141,7 @@ def heatmap(table):
 def corpus_figure(path, output):
     import sys
     import pandas as pd
-    sys.path.insert(0, str(ROOT))
+    sys.path.insert(0, str(ROOT / "src"))
     if path.exists():
         scores = pd.read_parquet(path)
     else:   # scoring still running: use the finished chunks, a random sample of the corpus, with their metadata

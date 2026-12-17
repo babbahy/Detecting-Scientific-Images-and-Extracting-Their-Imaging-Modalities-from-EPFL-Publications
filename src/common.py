@@ -13,7 +13,7 @@ from methods.current import TextEncoder
 from methods.siglip2 import encode
 from train import binary_metrics, category_metrics
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parents[1]   # the repository root (this file is in src/)
 DATASET = ROOT / "datasets"
 FEATURE_CACHE = ROOT / "data" / "baselines"
 INPUT_COLUMNS = ["figure_id", "image_path", "caption", "in_text_mentions"]

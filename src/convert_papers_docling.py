@@ -12,7 +12,7 @@ from pypdfium2 import PdfDocument
 
 logger = logging.getLogger(__name__)
 
-DOWNLOADS_DIR = Path(__file__).parent / "downloads"
+DOWNLOADS_DIR = Path(__file__).resolve().parents[1] / "downloads"
 PAGE_BATCH_SIZE = 32
 MAX_PAGES = 500
 
@@ -123,7 +123,7 @@ if __name__ == "__main__":
         format="%(asctime)s %(levelname)s %(message)s",
         handlers=[
             logging.StreamHandler(),
-            logging.FileHandler(Path(__file__).parent / "docling_errors.log"),
+            logging.FileHandler(Path(__file__).resolve().parents[1] / "docling_errors.log"),
         ],
     )
 
