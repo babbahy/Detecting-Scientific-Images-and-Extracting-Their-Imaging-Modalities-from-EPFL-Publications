@@ -5,7 +5,7 @@ CS-433 Project 2 (ML4Science), hosted by the EPFL Center for Imaging. The system
 1. **Scientific or not:** does the figure contain an image acquired by an instrument (a micrograph, a scan, a photograph used as data), as opposed to a plot, a schematic or a render?
 2. **Technique:** which of 16 imaging techniques produced it? Several can apply; the model answers **Unknown** when none is confident enough.
 
-The report is in [report/report.pdf](report/report.pdf). This README explains how to reproduce its tables, figure and counts; the labels themselves come from language models and cannot be regenerated exactly (see [the datasheet](datasets/DATASHEET.md)).
+The report is in [report/report.pdf](report/report.pdf). This README explains how to reproduce its tables, figure and counts; the labels themselves come from language models and cannot be regenerated exactly.
 
 ## For the marker: run our model
 
