@@ -285,6 +285,8 @@ Section~II-B describes how we used Claude Haiku and Claude Opus for labelling. O
 We used ChatGPT and Codex to discuss the project design, assist with implementation and debugging, examine evaluation results, and draft and typeset this report. This included organizing comparisons, checking numerical claims against saved metrics and preparing the diagrams. The authors are responsible for the submitted code, analysis and text.
 
 \section{Reproducing the results}
+The trained model weights, dataset images and precomputed dashboard results are available through \href{https://filesender.switch.ch/filesender2/?s=download&token=15a7a912-b30f-4272-8ed5-08bd775b74f2}{SWITCH FileSender}. Download all three archives and place them in the repository root.
+
 Use Python 3.14 and run \texttt{uv sync --locked} from the repository root. Activate the environment, verify the checksums in \texttt{archives.sha256} and extract \texttt{figures.zip} and \texttt{models.zip} there. The first run downloads the public encoders. The saved crops and labels allow evaluation without downloading the original papers or calling the annotation models.
 
 Evaluate the test split and regenerate the results table.

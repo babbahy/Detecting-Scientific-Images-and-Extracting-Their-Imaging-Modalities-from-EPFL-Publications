@@ -9,7 +9,15 @@ The report is in [report/report.pdf](report/report.pdf). This README explains ho
 
 ## For the marker: run our model
 
-You need this repository and, from the SWITCH FileSender link in the submission, `models.zip` (our model), plus `figures.zip` for option A and `dashboard.zip` for option C. Put the archives in the repository root and set up once (macOS or Linux, Python 3.14, [uv](https://docs.astral.sh/uv/)):
+**[Download the project archives from SWITCH FileSender](https://filesender.switch.ch/filesender2/?s=download&token=15a7a912-b30f-4272-8ed5-08bd775b74f2)**
+
+| Archive | Contents | Size |
+|---|---|---:|
+| `models.zip` | Final trained model weights | 1.52 GB |
+| `figures.zip` | Training and evaluation images | 0.89 GB |
+| `dashboard.zip` | Predictions and thumbnails for 34,305 figures | 0.36 GB |
+
+Place the downloaded archives in the repository root. The setup below uses macOS or Linux, Python 3.14 and [uv](https://docs.astral.sh/uv/). For the dashboard alone (option C), you only need `dashboard.zip` and can skip `unzip models.zip`.
 
 ```sh
 uv sync --locked --python 3.14 && . .venv/bin/activate
@@ -78,7 +86,7 @@ uv sync --locked --python 3.14
 python -m unittest discover -s tests
 ```
 
-Three archives are too large for GitHub and are delivered separately (SWITCH FileSender link in the submission). Put the ones you need in the repository root, then:
+Download the archives you need from [SWITCH FileSender](https://filesender.switch.ch/filesender2/?s=download&token=15a7a912-b30f-4272-8ed5-08bd775b74f2) and place them in the repository root. Verify their checksums and extract the downloaded files.
 
 ```sh
 shasum -a 256 -c --ignore-missing archives.sha256
