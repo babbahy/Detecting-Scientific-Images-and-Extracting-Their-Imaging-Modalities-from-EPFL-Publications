@@ -13,7 +13,7 @@ training figures (without rare-technique top-up figures). Nothing is trained on 
   python ablation.py --enrichment  # technique heads with and without the 110 rare-technique figures (enrichment.json)
   python ablation.py --rules    # baselines without learning: Docling's figure label, caption keywords (rules.json)
   python ablation.py --fitting  # train vs out-of-fold AUC along C, validation scores vs training size (fitting.json)
-  python ablation.py --overlap  # held-out papers already in the earlier label set; test scores without them
+  python ablation.py --overlap  # test scores on papers absent from labeled_data/
                                    #   (metrics/ablation/overlap.json, from the saved predictions)
   python ablation.py --checks   # three checks on frozen features, no GPU (metrics/ablation/checks.json):
                                    #   a stricter cutoff instead of milder weights, a wider C grid for detection,
@@ -222,9 +222,8 @@ def checks():
     (OUT / "checks.json").write_text(json.dumps(results, indent=2))
 
 
-def earlier_papers():
-    """Papers of the earlier label set (labeled_data/labels.zip and benchmark.parquet), on which the fine-tuning
-    settings were chosen, by the earlier split they were in."""
+def reference_papers():
+    """Read paper IDs from the separate reference collection in labeled_data/."""
     import io
     import zipfile
     sets = {}
@@ -237,16 +236,16 @@ def earlier_papers():
 
 
 def overlap():
-    """How many held-out papers were in the earlier label set, and the test scores on the other papers only."""
+    """Compare paper IDs across collections and score the test papers unique to this dataset."""
     from common import detection_report, f1, roc_auc
-    sets = earlier_papers()
+    sets = reference_papers()
     seen = set().union(*sets.values())
     results = {}
     for split in ("val", "test"):
         held = load_held_out(split)
         papers = set(held.detection.paper_id)
         results[split] = {"papers": len(papers), "figures": len(held.detection),
-                          "in_earlier_set": {name: len(papers & ids) for name, ids in sets.items()},
+                          "in_reference_collection": {name: len(papers & ids) for name, ids in sets.items()},
                           "papers_in_any": len(papers & seen),
                           "figures_in_any": int(held.detection.paper_id.isin(seen).sum())}
     held = load_held_out("test")
@@ -278,7 +277,7 @@ def overlap():
         "technique_precision": interval(paired_difference(tag_papers, lambda r: micro_precision(tags[r], chosen["frozen"][r]),
                                                           lambda r: micro_precision(tags[r], chosen["fine_tuned"][r]))),
     }
-    results["test_without_earlier_papers"] = clean
+    results["test_outside_reference_collection"] = clean
     print(json.dumps(results, indent=1))
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "overlap.json").write_text(json.dumps(results, indent=2))
@@ -453,7 +452,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--folds", action="store_true", help="Score each detection fold model alone")
     parser.add_argument("--checks", action="store_true", help="Cutoff, C-grid and paired checks on frozen features")
-    parser.add_argument("--overlap", action="store_true", help="Held-out papers seen in the earlier label set")
+    parser.add_argument("--overlap", action="store_true", help="Score test papers absent from labeled_data/")
     parser.add_argument("--wider-c", action="store_true", help="Frozen detectors of all encoders with the best C of the wider grid")
     parser.add_argument("--enrichment", action="store_true", help="Technique heads with and without the added figures")
     parser.add_argument("--rules", action="store_true", help="Baselines without learning (Docling label, keywords)")

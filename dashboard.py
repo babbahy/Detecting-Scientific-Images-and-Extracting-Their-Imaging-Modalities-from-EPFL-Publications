@@ -64,7 +64,8 @@ def load_validation():
     scores = pd.read_parquet(VALIDATION).set_index("figure_id")
     detection = detection.set_index("figure_id")
     tags = techniques.set_index("figure_id")[TECHNIQUE_COLUMNS].astype(bool)
-    return scores.loc[detection.index], detection.is_scientific.astype(bool), scores.loc[tags.index, TECHNIQUE_COLUMNS], tags
+    # Non-scientific figures have no reference techniques. Include them so false detections count.
+    return scores.loc[detection.index], detection.is_scientific.astype(bool), tags.reindex(detection.index, fill_value=False)
 
 
 def precision_recall(truth, chosen):
@@ -80,9 +81,10 @@ def validation_quality(confidence, strictness):
                                       "validation figures": tags.sum().to_numpy()})
         per_technique["reliable"] = per_technique["validation figures"] >= MIN_VALIDATION_FIGURES
         return None, None, per_technique
-    scores, scientific, technique_scores, tags = load_validation()
-    detection = precision_recall(scientific.to_numpy(), scores.p_scientific.to_numpy() >= confidence)
-    chosen = technique_scores.to_numpy() >= strictness
+    scores, scientific, tags = load_validation()
+    detected = scores.p_scientific.to_numpy() >= confidence
+    detection = precision_recall(scientific.to_numpy(), detected)
+    chosen = detected[:, None] & (scores[TECHNIQUE_COLUMNS].to_numpy() >= strictness)
     techniques = precision_recall(tags.to_numpy(), chosen)
     per_technique = pd.DataFrame({
         "technique": [NAMES[c] for c in TECHNIQUE_COLUMNS],
@@ -116,10 +118,9 @@ def sidebar(corpus):
         detection_box.caption("Run `python score_corpus.py --check val` to see precision and recall on validation.")
     else:
         (p, r), (tp, tr) = detection, techniques
-        detection_box.caption(f"On validation: {p:.0%} of selected figures are scientific; {r:.0%} of scientific "
-                              f"figures are selected.")
-        technique_box.caption(f"On validation: {tp:.0%} of assigned techniques are correct; {tr:.0%} of true "
-                              f"techniques are assigned.")
+        detection_box.caption(f"On validation figures, detection precision is {p:.0%} and recall is {r:.0%}.")
+        technique_box.caption(f"On validation figures, technique precision is {tp:.0%} and recall is {tr:.0%} "
+                              "after both thresholds.")
     st.sidebar.header("Filters")
     labs = sorted({lab for labs in corpus.labs for lab in labs})
     chosen_labs = st.sidebar.multiselect("Labs", labs, placeholder="All labs")
@@ -207,8 +208,9 @@ def main():
     with tab_gallery:
         gallery(images, sorted({lab for labs in images.labs for lab in labs}))
     with tab_quality:
-        st.caption(f"Per technique on the validation split at strictness {strictness:.2f}, on the truly scientific "
-                   f"figures. Techniques with fewer than {MIN_VALIDATION_FIGURES} validation figures are unreliable.")
+        st.caption(f"Estimates use the labelled validation split at confidence {confidence:.3f} and strictness "
+                   f"{strictness:.2f}. Techniques with fewer than {MIN_VALIDATION_FIGURES} validation examples "
+                   "have too little data for a reliable estimate.")
         st.dataframe(per_technique.style.format({"precision": "{:.2f}", "recall": "{:.2f}"}, subset=[
             c for c in ("precision", "recall") if c in per_technique]), hide_index=True)
 

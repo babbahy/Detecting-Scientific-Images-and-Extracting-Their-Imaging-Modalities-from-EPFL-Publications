@@ -1,5 +1,5 @@
 """Sample, dedupe, split, and write task files for datasets. Assigns no labels."""
-import json, shutil, random
+import json, random
 from pathlib import Path
 import numpy as np, pandas as pd
 
@@ -116,10 +116,12 @@ P = P[["task_id", "figure_id", "paper_id", "unit", "year", "image_path", "captio
 
 unused = papers[~papers.paper_id.isin(sampled) & ~papers.paper_id.isin(pil_p)][["paper_id", "unit"]]
 
-# write
-for d in [W / "tasks", W / "pilot"]:
-    if d.exists(): shutil.rmtree(d)
-(W / "tasks").mkdir(parents=True); (W / "pilot" / "tasks").mkdir(parents=True)
+# Check the full sample before writing anything. Pilot labels live beside the task files.
+missing = [p for p in [*S.image_path, *P.image_path] if not Path(p).is_file()]
+if missing:
+    raise FileNotFoundError(f"Sampling requires the full corpus. Missing {len(missing)} crops, including {missing[0]}")
+for d in [W / "tasks", W / "pilot" / "tasks"]:
+    d.mkdir(parents=True, exist_ok=True)
 def task(r):
     return {"task_id": r.task_id, "figure_id": r.figure_id, "image_path": r.image_path,
             "caption": r.caption if isinstance(r.caption, str) else "",
@@ -138,7 +140,6 @@ json.dump({"seed": SEED, "paper_split": paper_split, "pilot_paper_ids": pil_p,
 # 6. verify
 assert S.groupby("paper_id").split.nunique().max() == 1
 assert not set(pil_p) & set(S.paper_id)
-assert all(Path(p).exists() for p in S.image_path) and all(Path(p).exists() for p in P.image_path)
 assert len(list((W / "tasks").glob("*.json"))) == len(S)
 assert len(list((W / "pilot" / "tasks").glob("*.json"))) == len(P) == 50
 assert P.paper_id.nunique() == 50

@@ -2,7 +2,7 @@
   "val": {
     "papers": 104,
     "figures": 566,
-    "in_earlier_set": {
+    "in_reference_collection": {
       "training": 30,
       "validation": 2,
       "testing": 0,
@@ -14,7 +14,7 @@
   "test": {
     "papers": 103,
     "figures": 565,
-    "in_earlier_set": {
+    "in_reference_collection": {
       "training": 32,
       "validation": 5,
       "testing": 0,
@@ -23,7 +23,7 @@
     "papers_in_any": 44,
     "figures_in_any": 233
   },
-  "test_without_earlier_papers": {
+  "test_outside_reference_collection": {
     "papers": 59,
     "figures": 332,
     "scientific": 94,

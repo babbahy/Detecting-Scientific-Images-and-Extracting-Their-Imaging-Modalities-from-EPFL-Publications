@@ -41,21 +41,14 @@ for t in NEED:
     labcap = max(1, math.ceil(n / 3))
     def pick(labcap):
         chosen, lab, pap = [], defaultdict(int), defaultdict(int)
-        # keep ~25% of slots for chart-like: pass 1 ranks all; image-like first naturally but interleave
-        img = h[h.docling_label.isin(IMG)]; ch = h[~h.docling_label.isin(IMG)]
-        nch = int(n * 0.2)
-        order = []
-        for tier, lim in ((img, n - nch), (ch, nch), (img, n), (ch, n)):
-            order += [(r, lim) for r in tier.itertuples()]
-        for r, lim in order:
+        # Prefer image-like candidates, preserving the ranking within each group.
+        image = h.docling_label.isin(IMG)
+        for r in pd.concat([h[image], h[~image]]).itertuples():
             if len(chosen) >= n: break
             if r.figure_id in {c.figure_id for c in chosen}: continue
             if lab[r.unit] >= labcap or pap[r.paper_id] >= 3: continue
-            # tier limits
-            if lim < n and len(chosen) >= lim and False: pass
             chosen.append(r); lab[r.unit] += 1; pap[r.paper_id] += 1
         return chosen
-    # simpler tiering: image tier up to n-nch, then chart, then remaining
     chosen = pick(labcap)
     if len(chosen) < min(30, len(h)) or (len(chosen) < n and len(h) > len(chosen)):
         c2 = pick(n)
