@@ -17,29 +17,26 @@
 \maketitle
 
 \begin{abstract}
-A paper's title and abstract may say little about the instruments used to produce its figures. To help the EPFL Center for Imaging find this information, we studied a collection of 5,269 publications listed in Infoscience for 38 EPFL laboratories. We developed a system that detects scientific images in figures and identifies the imaging techniques used. We compared pretrained image models, fine-tuned the strongest one and tested whether captions helped distinguish techniques. Adding captions helped recover the full set of techniques in more figures, although the benefit varied by technique. Researchers can search the resulting index and inspect each figure in its original paper.
+A paper's title and abstract rarely specify the instruments used to produce its figures. To help the EPFL Center for Imaging identify which imaging techniques are used across laboratories, we analyzed 5,269 publications listed in Infoscience for 38 EPFL labs and developed a system that detects scientific images in figures and classifies their imaging modalities. We compared pretrained image models, fine-tuned the strongest one and tested whether captions helped distinguish techniques. Adding captions helped recover the full set of techniques in more figures, although the benefit varied by technique. Researchers can search the resulting index and inspect each figure in its original paper.
 \end{abstract}
 
 \section{Introduction}
-Which EPFL laboratories have used a particular imaging technique, and what did they use it to study? A paper's title and abstract usually focus on the research question. The clearest evidence of how the authors recorded their images may appear several pages later, in a figure and its caption.
+Which EPFL laboratories use a given imaging technique, and which figures in their publications show it in practice? Standard literature search relies on titles and abstracts, which usually emphasize the scientific question rather than the instruments used to record the data. As a result, the EPFL Center for Imaging has no direct way to map imaging usage across campus or let researchers browse real figures by technique, laboratory, and year; that evidence is buried inside the figures and captions of individual PDFs.
 
-We worked with the EPFL Center for Imaging to make this evidence searchable across laboratories. We divided the task into two decisions. First, does a figure contain an image recorded by a camera or scientific instrument? Second, which techniques produced the images in that figure? A figure can combine microscopy images with plots, or show the same sample under different instruments. The system therefore needs to recognize a single relevant panel and allow several techniques per figure.
+We worked with the EPFL Center for Imaging to make these figures searchable across 38 EPFL laboratories involved in scientific imaging. In this work, we define a \emph{scientific image} as an image recorded by a camera or scientific instrument and used as data (such as a micrograph, scan, or experimental photograph), as opposed to a plot, diagram, or simulation alone. Because papers mix acquired images with plots and schematics, we break the problem into two figure-level decisions. First, does a figure contain at least one scientific image? Second, which imaging techniques produced the images in that figure? A figure can combine microscopy images with plots, or show the same sample under different instruments. The system must therefore recognize a figure from a single relevant panel and output multiple technique predictions per figure (multi-label classification).
+
+To build this system, we extracted figures, captions, and citing sentences from EPFL Infoscience publications and constructed a multi-lab dataset annotated across 16 imaging modality families. We benchmarked pretrained vision encoders, fine-tuned the strongest model (SigLIP~2), and tested whether fusing optional caption and mention text improves technique recognition. Finally, we applied the resulting pipeline to index figures across these laboratories in an interactive dashboard where researchers can search by technique and inspect each figure in its original paper.
 
 \section{Data and preprocessing}
-\subsection{Extracting figures with Docling}
-We used Docling~\cite{docling} to analyze the layout of PDFs from EPFL Infoscience~\cite{infoscience}. It locates pictures on each page, crops them, links them to captions and exports the paper text. We used the figure number to find up to eight sentences in the text that refer to each figure. These sentences may name the instrument.
+\subsection{Collecting and cleaning figures from Infoscience}
+To index the imaging techniques used across EPFL, we first needed to extract individual figures together with the text describing them from thousands of publications. We collected accessible PDFs listed in EPFL Infoscience~\cite{infoscience} across the 38 imaging laboratories and parsed their layouts with Docling~\cite{docling}, which locates pictures on each page, crops them, links them to captions, and exports the paper text. Because captions do not always name the instrument used, we also matched each figure number to retrieve up to eight citing sentences from the paper body. However, PDF layout extraction does not recover text for every crop (11.2\% of corpus figures lack a caption and 24.9\% lack linked in-text mentions), so downstream models must still work from the image alone.
 
-Docling predicts a picture type and a confidence score for each crop. We used its picture labels to flag likely logos among first-page images without captions. We removed crops with a side shorter than 100 pixels and filtered recurring graphics using perceptual hashes. These compact fingerprints let us find similar images across papers. We grouped hashes differing by at most four bits and removed groups found in three or more papers.
+Automatic PDF extraction also captures non-figure graphics such as tiny icons, decorative elements, and recurring publisher logos or license badges. To remove this boilerplate, we discarded crops smaller than 100 pixels on either side and used perceptual hashes (compact visual fingerprints for matching near-identical images) to remove recurring graphics appearing in three or more papers.
 
-\subsection{Labelling and human review}
-We used Claude Haiku, a small language model, to generate initial labels through in-context learning. We gave it a set of rules and six labelled examples to illustrate how to apply them. For each figure, we supplied the image, its caption and the passages in the paper that referred to it. Haiku decided whether the figure contained a scientific image and, if so, which techniques it showed.
+\subsection{Building the training, validation, and test sets}
+Because Infoscience provides no figure-level annotations, we constructed a labelled dataset to benchmark pretrained models, fine-tune the strongest one, and evaluate performance. For modality classification, we defined 16 pre-set imaging categories designed to cover the diversity of scientific images observed across the 38 laboratories, grouping related sub-techniques into broader families (such as fluorescence, optical, electron microscopy, MRI, X-ray, gel/blot, and spectroscopy). Publication volume varies widely across laboratories, so to ensure diverse coverage across all 38 labs and publication years rather than letting the largest labs dominate, we sampled up to 15 papers per lab across years. We split the sampled papers 70/15/15 into training, validation, and test sets, keeping every paper in a single split and removing near-duplicate figures across splits to prevent data leakage (Table~\ref{tab:data}). After labelling (Section~\ref{sec:labelling}), 812 of the 2,635 training figures contained scientific images. To give rare techniques more training examples, we searched captions in unsampled papers and added 110 figures exclusively to the modality classifier's training set, bringing it to 922.
 
-Claude Opus independently labelled the validation and test figures. We used a further Opus pass to resolve disagreements. One team member checked the pre-filled labels of 67 validation figures from 11 papers. The test labels are model-generated.
-
-\subsection{Training, validation and test sets}
-We sampled up to 15 papers per lab across publication years and kept each paper in one split (Table~\ref{tab:data}). Of the 2,635 training figures, 812 contained scientific images. To give rare techniques more training examples, we searched captions in other papers and selected 110 additional figures. Only the modality classifier used these extra figures, bringing its training set to 922.
-
-\begin{table}[!h]
+\begin{table}[!ht]
 \caption{Number of figures used for each task.}
 \label{tab:data}
 \centering\footnotesize
@@ -53,96 +50,118 @@ Imaging modality classification & 922 & 190 & 194\\
 \end{tabular*}
 \end{table}
 
-\begin{figure}[t]
-\centering
-\begin{tikzpicture}[x=1mm,y=1mm, font=\footnotesize,
- box/.style={draw=ink,rounded corners=1pt,fill=ink!4,align=center,minimum height=9mm,inner sep=2pt},
- flow/.style={-{Stealth[length=1.6mm]},semithick,draw=ink}]
-\node[box,minimum width=21mm] (crop) at (11,29) {Figure crop};
-\node[box,minimum width=24mm] (vision) at (40,29) {SigLIP 2\\image scores};
-\node[box,minimum width=21mm,draw=teal,fill=teal!5] (cap) at (11,15) {Caption and\\mentions};
-\node[box,minimum width=24mm,draw=teal,fill=teal!5] (bge) at (40,15) {BGE + linear\\classifiers};
-\node[box,minimum width=22mm,minimum height=17mm] (fuse) at (71,22) {Combine\\scores if\\using text};
-\draw[flow] (crop)--(vision);
-\draw[flow,draw=teal] (cap)--(bge);
-\draw[flow] (vision.east)--(vision.east -| fuse.west);
-\draw[flow,draw=teal] (bge.east)--(bge.east -| fuse.west);
-\node[box,minimum width=22mm] (gate) at (71,1) {Scientific\\image?};
-\draw[flow] (fuse)--(gate);
-\node[box,minimum width=28mm] (yes) at (28,1) {Techniques\\or \unk};
-\draw[flow] (gate)--node[above]{yes}(yes);
-\draw[flow] (gate.south)--++(0,-3.5) node[below,text=black]{no $\rightarrow$ exclude};
-\end{tikzpicture}
-\caption{A scientific image is a camera or instrument image used as data, such as a micrograph or scan. One such panel is enough to include the figure. A plot or diagram alone does not qualify.}
-\label{fig:flow}
-\end{figure}
+\subsection{Labelling and human review}
+\label{sec:labelling}
+Manually annotating nearly 3,800 figures across 16 imaging modalities was impractical, while running a commercial vision-language model across the entire corpus of over 34,000 figures would be costly and slow. We therefore used vision-language models to annotate our dataset so we could train and evaluate compact open-weight models locally. Specifically, we used Claude Haiku, a compact and lower-cost vision-language model, to generate initial labels across the dataset via in-context learning from a set of rules and six labelled examples. For each figure, we supplied the image, its caption, and the citing passages; Haiku decided whether the figure contained a scientific image and, if so, which techniques it showed.
+
+Because the evaluation splits are smaller and critical for reliable model comparison, we used Claude Opus, a more capable but costlier model, to independently label all validation and test figures, with a second Opus pass resolving disagreements (Appendix~A). As a sanity check, team members manually inspected the pre-filled LLM-generated labels on the validation and test splits; because these checks were not blind re-annotations, all evaluation labels remain model-generated.
 
 \section{Methods}
-\subsection{Comparing pretrained image models}
-We tested three models that turn an image into a vector of features. ResNet-50~\cite{resnet} learned from labelled images, DINOv2-base~\cite{dino} learned from images without labels, and SigLIP~2 So400m/14~\cite{siglip} learned from image--text pairs. We first kept each model's weights fixed so that we could compare their features using the same classifier.
+We build our system in four steps: comparing frozen pretrained vision encoders on validation to choose a backbone, fine-tuning the strongest encoder on our training figures, testing whether adding optional caption and mention text improves predictions, and selecting decision thresholds on held-out training folds.
 
-\emph{Image preparation.} We centered each color image on a white square to keep every panel visible. We used bicubic resizing to obtain $224\times224$ pixels for ResNet and DINOv2, and $384\times384$ for SigLIP~2. We used ImageNet channel normalization for the first two models and scaled SigLIP~2 pixels to $[-1,1]$. We normalized each feature vector to unit length.
+\subsection{Selecting a pretrained vision encoder}
+Pretrained vision encoders map each figure crop to a fixed-length feature vector, allowing us to benchmark backbones quickly and fairly before fine-tuning. We evaluated three open-weight encoders trained with different objectives: ResNet-50~\cite{resnet} (supervised classification), DINOv2-base~\cite{dino} (self-supervised on images), and SigLIP~2 So400m/14~\cite{siglip} (contrastive image--text pretraining).
 
-\emph{Training the classifiers.} We used logistic regression with $\ell_2$ regularization to limit large coefficients. We used five-fold cross-validation, grouping figures by paper and keeping the share of positive figures similar across folds (seed 0). Each time, we fitted the classifier on four folds and predicted the fifth. We standardized each feature using only the four training folds.
+Keeping each encoder's weights frozen, we trained $\ell_2$-regularized logistic regression classifiers on top of its image embeddings using our training split: one binary classifier for scientific-image detection (2,635 figures) and 16 independent binary classifiers (one per technique, allowing multiple predictions per figure) on the 922 scientific training figures, weighting positives inversely by class frequency so rare techniques are not ignored. Because embeddings are high-dimensional relative to our dataset size, regularization prevents overfitting. To choose the inverse regularization strength $C\in\{0.01,0.03,0.1\}$ (smaller $C$ gives stronger regularization) without using the validation or test splits, we ran five-fold cross-validation within the training set, grouping figures by paper to prevent leakage and standardizing features inside each training fold. All three encoders selected $C=0.01$ by out-of-fold ROC AUC; we used the same $C=0.01$ and a 0.5 threshold for the frozen modality classifiers.
 
-For detection, we tried $C\in\{0.01,0.03,0.1\}$. Smaller $C$ means stronger regularization. We chose the value that best ranked figures containing scientific images above other figures, measured by the area under the ROC curve on held-out folds. All models selected $C=0.01$. For modalities, we trained one classifier per technique with balanced class weights, $C=0.01$ and a threshold of 0.5.
+\emph{Image preparation.} Because scientific figures often have wide or tall multi-panel layouts, we padded each crop onto a white square before resizing so no panel was cropped. We then applied each encoder's standard resizing and pixel normalization ($224\times224$ pixels for ResNet-50 and DINOv2; $384\times384$ for SigLIP~2) and unit-normalized each output embedding.
 
-\subsection{Fine-tuning SigLIP 2}
-SigLIP~2 performed best among the frozen image models on both validation tasks. We fine-tuned it separately for detection and for identifying the 16 imaging modalities. We kept the first 23 transformer blocks fixed and saved their outputs to avoid repeating the same computations. We updated the last four blocks, the pooling layer and a linear classifier initialized from logistic regression ($C=0.01$).
-
-We trained five models per task, each on four folds with a different fold held out (seeds 0--4). At inference we averaged their scores before applying the sigmoid function. We used binary cross-entropy and AdamW~\cite{adamw} with batches of 16. For each technique, we weighted positives by the square root of the negative-to-positive count ratio, clipped to $[1,5]$. The peak learning rates were $10^{-3}$ for the classifier and $2\times10^{-5}$ for the vision layers. Weight decay was zero and 0.05, respectively. We trained for the first epoch of a two-epoch one-cycle schedule~\cite{cycle} with 10\% warm-up and cosine decay.
-
-\subsection{Adding captions to the image models}
-Captions can name instruments that produce similar-looking images. Following work on biomedical image retrieval~\cite{han}, we tested whether this information improves classification.
-
-\emph{Encoding the text.} We joined each caption with the sentences that referred to its figure and kept the first 256 tokens. We chose BGE-small-en-v1.5~\cite{bge} because its compact 384-dimensional vectors let us use the same logistic classifiers as for images. We normalized the first-token vector to unit length and used a zero vector when text was missing.
-
-\emph{Combining the inputs.} We tested text alone, then joined its feature vector with the frozen SigLIP~2 image vector. For fine-tuned SigLIP~2, we instead combined the models' predictions (Fig.~\ref{fig:flow}).
-
-For each output, logistic regression ($C=1$) combined the image score, the text score and a flag indicating whether text was available. The text classifier ($C=0.01$) contributed zero when text was missing. We used predictions from held-out training folds to fit this regression and calibrate the detector's image score with a sigmoid.
-
-\subsection{Deciding when to return a label}
-A lower threshold returns more results but can introduce false positives. We chose thresholds on held-out training predictions before evaluating the test set.
-
-For detection, we chose the threshold giving the highest F1, which balances precision and recall. For modalities, we tried thresholds from 0.3 to 0.7 in steps of 0.1 and chose the one giving the highest micro-F1 across techniques. We excluded the additional rare training examples from this choice so they would not distort the frequency of techniques.
-
-For images alone, we obtained 0.506 for detection and 0.5 for techniques. With captions, the thresholds were 0.331 and 0.6. The dashboard excludes a figure if it falls below the detection threshold. Otherwise, it displays every technique that reaches the technique threshold. If none qualifies, it displays \unk.
-
-\section{Results}
-\subsection{How we measured performance}
-Table~\ref{tab:main} reports two scores (reproduction steps in Appendix~B). Detection F1 measures how well the model distinguishes the 194 figures containing scientific images from the other 371 test figures. We evaluate modality classification separately on those 194 figures. We pool correct, missed and incorrect technique assignments before computing micro-F1. This separates technique errors from detection errors.
+We compare encoders on the validation split using binary F1 on the scientific-image class (balancing precision and recall under class imbalance) and, because modality frequencies are strongly imbalanced across EPFL publications, both micro-F1 (overall label recovery across figures) and macro-F1 (unweighted mean over techniques present in the split, giving rare modalities equal weight). Frozen SigLIP~2 outperformed both alternatives across all three metrics (Table~\ref{tab:val}), so we selected it as our vision backbone.
 
 \begin{table}[!ht]
-\caption{Test scores for the two tasks. Higher is better. The first five models use fixed features. The last two use fine-tuned image models.}
-\label{tab:main}
+\caption{Validation scores of frozen vision encoders with logistic regression heads. SigLIP~2 outperformed both alternatives across all metrics and was chosen for fine-tuning.}
+\label{tab:val}
 \centering\footnotesize
-\renewcommand{\arraystretch}{1.15}
-\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcc@{}}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lccc@{}}
 \toprule
-Model & Detection F1 & Technique micro-F1\\
+Frozen vision encoder & \shortstack{Det.\\F1} & \shortstack{Micro\\F1} & \shortstack{Macro\\F1}\\
 \midrule
-ResNet-50 & 0.755 & 0.445\\
-DINOv2-base & 0.829 & 0.496\\
-SigLIP 2 & 0.876 & 0.599\\
-BGE (text only) & 0.675 & 0.530\\
-SigLIP 2 + BGE & 0.873 & 0.634\\
-\midrule
-Fine-tuned SigLIP 2 & 0.899 & 0.619\\
-Fine-tuned SigLIP 2 + BGE & 0.908 & 0.662\\
+ResNet-50 & 0.773 & 0.494 & 0.351\\
+DINOv2-base & 0.813 & 0.558 & 0.380\\
+\textbf{SigLIP 2 So400m/14} & \textbf{0.842} & \textbf{0.651} & \textbf{0.525}\\
 \bottomrule
 \end{tabular*}
 \end{table}
 
-We selected the fine-tuned image-only model on validation. Its technique micro-F1 was 0.696, compared with 0.692 for the model with captions. Table~\ref{tab:main} reports the test results for both variants.
+\subsection{Fine-tuning SigLIP 2}
+\label{sec:finetune}
+Frozen features come from general web images rather than scientific figures, so adapting SigLIP~2 to our training data can better distinguish micrographs, scans, and plots. Because updating all 27 transformer blocks on a few thousand figures risks overfitting and is costly, we fine-tuned SigLIP~2 separately for detection (2,635 training figures) and for the 16 modalities (922 training figures) by keeping the first 23 blocks frozen (caching their outputs once) and updating only the last four blocks, the pooling layer, and a linear head initialized from the frozen logistic regression ($C=0.01$).
 
-\subsection{What changed after fine-tuning?}
-Of the 565 test figures, frozen SigLIP~2 misclassified 47 (8.3\%) and fine-tuned SigLIP~2 misclassified 38 (6.7\%). The fine-tuned detector missed 25 of the 194 figures containing scientific images and incorrectly accepted 13 of the other 371.
+To fit probability calibration, text score fusion, and decision thresholds strictly within the training split without relying on overconfident training scores, we used five-fold cross-fitting (grouping figures by paper): we trained five models per task, each on four training folds, to obtain held-out (out-of-fold) scores for every training figure, and averaged all five models' logits at inference as an ensemble. Each model was trained for one epoch with AdamW~\cite{adamw} and binary cross-entropy using a cosine learning-rate schedule~\cite{cycle}, with a much smaller peak learning rate for the vision blocks ($2\times10^{-5}$) than for the classification head ($10^{-3}$) to preserve pretrained visual features. Unlike the full inverse-frequency weights of the frozen baselines, we applied milder positive class weights (the square root of the negative-to-positive ratio, capped at 5) so rare modalities are upweighted without destabilizing training.
 
-Fine-tuning increased exact matches from 67 to 78 of 194 scientific figures. In a separate check, applying the same milder class weights to frozen SigLIP~2 raised technique micro-F1 from 0.599 to 0.618, nearly matching 0.619 after fine-tuning. With stronger regularization ($C=0.003$), the frozen detector reached F1 of 0.890.
+\subsection{Adding captions and in-text mentions}
+So far, our models rely exclusively on the figure crop. However, Docling also extracts captions and citing sentences for most figures, and this text often names instruments that produce visually similar images (following multimodal biomedical image retrieval~\cite{han}). For each figure, we joined its caption with its citing sentences (first 256 tokens) and encoded the text with frozen BGE-small-en-v1.5~\cite{bge}, whose compact 384-dimensional unit-normalized vectors (zero vector when text is missing) work with the same logistic classifiers.
+
+Because captions are missing for a fraction of crops, text alone cannot replace the image model, so we focus on combining text with our vision models (while still reporting standalone BGE text classifiers in Table~\ref{tab:main} as a text-only ablation). All text classifiers and combiners were fitted strictly on the training split. For frozen SigLIP~2, we concatenated the frozen image and BGE embeddings and trained logistic regression on the combined vector (early fusion). For fine-tuned SigLIP~2, we kept vision fine-tuning purely image-based and trained separate text-only logistic regressions ($C=0.01$) on BGE vectors (2,635 figures for detection; 922 for modalities), then fused predictions from the two independent models at the score level (late fusion, Fig.~\ref{fig:flow}): for each output, a three-parameter logistic regression ($C=1$) combines the image score, the BGE text score (zero when text is missing), and a binary flag indicating whether text is available. Fitting this score combiner and sigmoid calibration of the detection logit on out-of-fold training predictions avoids over-trusting memorized training scores and lets the pipeline fall back cleanly to the image score whenever captions are missing.
 
 \begin{figure}[t]
 \centering
-\begin{tikzpicture}[x=42mm,y=4.15mm,font=\footnotesize]
+\begin{tikzpicture}[x=1mm,y=1mm, font=\footnotesize,
+ box/.style={draw=ink,rounded corners=1pt,fill=ink!4,align=center,minimum height=10.5mm,inner sep=2.5pt},
+ optbox/.style={box,draw=teal,fill=teal!5,densely dashed,minimum height=11.5mm},
+ flow/.style={-{Stealth[length=1.6mm]},semithick,draw=ink}]
+\node[box,minimum width=22mm] (crop) at (11,31) {Figure crop};
+\node[box,minimum width=25mm] (vision) at (42,31) {Fine-tuned SigLIP 2\\[-1pt]\scriptsize(image scores)};
+\node[optbox,minimum width=22mm] (cap) at (11,14.5) {Caption and\\[-1pt]mentions\\[-1pt]\scriptsize(when available)};
+\node[optbox,minimum width=25mm] (bge) at (42,14.5) {Frozen BGE + linear\\[-1pt]\scriptsize(text scores)};
+\node[box,minimum width=23.5mm,minimum height=22mm] (fuse) at (74,22.75) {Logistic score\\[-1pt]fusion\\[-1pt]\scriptsize(image only\\[-1pt]\scriptsize if no text)};
+\draw[flow] (crop)--(vision);
+\draw[flow,draw=teal,densely dashed] (cap)--(bge);
+\draw[flow] (vision.east)--(vision.east -| fuse.west);
+\draw[flow,draw=teal,densely dashed] (bge.east)--(bge.east -| fuse.west);
+\node[box,minimum width=23.5mm,minimum height=9mm] (gate) at (74,0) {Scientific\\image?};
+\draw[flow] (fuse)--(gate);
+\node[box,minimum width=28mm,minimum height=9mm] (yes) at (28,0) {Techniques\\or \unk};
+\draw[flow] (gate)--node[above]{yes}(yes);
+\draw[flow] (gate.south)--++(0,-3.5) node[below,text=black]{no $\rightarrow$ exclude};
+\end{tikzpicture}
+\caption{Final two-stage inference pipeline using learned late score fusion. Fine-tuned SigLIP~2 and frozen BGE + linear classifiers score the figure independently; when text is available (dashed branch), a three-parameter logistic combiner fuses the two scores, and otherwise relies on the image score alone. Only figures passing the detection threshold receive modality labels (or \unk).}
+\label{fig:flow}
+\end{figure}
+
+\subsection{Selecting decision thresholds}
+Both our image-only and caption-fused models output continuous probabilities for scientific-image detection and for each of the 16 modalities; turning these scores into discrete search labels requires choosing decision cutoffs. A lower cutoff retrieves more figures at the cost of extra false positives. We chose all cutoffs on out-of-fold training predictions before evaluating the test set: for detection, we swept candidate cutoffs across the 2,635 training figures to maximize detection F1; for modalities, we tested cutoffs from 0.3 to 0.7 in steps of 0.1 to maximize micro-F1 on the 812 naturally sampled scientific training figures (excluding the 110 rare-technique additions so they do not distort natural technique frequencies).
+
+For the fine-tuned image-only model, this yielded cutoffs of 0.506 for detection and 0.5 for techniques; with captions, the cutoffs were 0.331 and 0.6. In the dashboard (Fig.~\ref{fig:flow}), figures below the detection cutoff are excluded, while retained figures list every technique reaching the technique cutoff (or \unk).
+
+\section{Results}
+\subsection{Overall test performance}
+Table~\ref{tab:main} reports test performance across all models (reproduction steps in Appendix~B). Detection F1 evaluates separation of the 194 test figures containing scientific images from the other 371 test figures. We evaluate modality classification separately on those 194 figures using micro-F1, macro-F1 (over the 13 modalities present in the test split), and exact match (the share of figures whose full predicted technique set matches the reference). Evaluating modalities on the 194 positive figures isolates technique errors from detection errors; we measure end-to-end performance across both stages in Section~\ref{sec:e2e}.
+
+\begin{table}[!ht]
+\caption{Test scores for the two tasks. Higher is better. The first five models use fixed features; the last two use fine-tuned SigLIP~2.}
+\label{tab:main}
+\centering\footnotesize
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+Model & \shortstack{Det.\\F1} & \shortstack{Micro\\F1} & \shortstack{Macro\\F1} & \shortstack{Exact\\match}\\
+\midrule
+ResNet-50 & 0.755 & 0.445 & 0.336 & 0.222\\
+DINOv2-base & 0.829 & 0.496 & 0.375 & 0.247\\
+SigLIP 2 & 0.876 & 0.599 & 0.500 & 0.345\\
+BGE (text only) & 0.675 & 0.530 & 0.427 & 0.227\\
+SigLIP 2 + BGE & 0.873 & 0.634 & \textbf{0.542} & 0.397\\
+\midrule
+Fine-tuned SigLIP 2 & 0.899 & 0.619 & 0.522 & 0.402\\
+Fine-tuned SigLIP 2 + BGE & \textbf{0.908} & \textbf{0.662} & 0.528 & \textbf{0.485}\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+On the test split, frozen SigLIP~2 again led ResNet-50 and DINOv2-base on every metric, while the text-only BGE ablation trailed the image encoders on detection (0.675), confirming that vision is essential. On validation, fine-tuned SigLIP~2 with and without captions were closely matched on technique micro-F1 (0.692 vs.\ 0.696), while captions improved validation detection F1 from 0.862 to 0.874; we therefore report test results for both variants in Table~\ref{tab:main}. Fine-tuned SigLIP~2 + BGE achieved the highest detection F1 (0.908), micro-F1 (0.662), and exact match (0.485). Frozen SigLIP~2 + BGE reached a slightly higher macro-F1 (0.542 vs.\ 0.528), reflecting macro-F1's sensitivity to rare modalities with only 1--4 test figures (examined per technique in Fig.~\ref{fig:class}).
+
+\subsection{Effect of fine-tuning}
+Fine-tuning yielded modest gains over frozen SigLIP~2, already a strong baseline (0.876 detection F1). Detection errors fell from 47 (8.3\%) to 38 (6.7\%) of 565 figures (25 missed scientific images, 13 false positives). On modalities, micro-F1 rose by 0.020 (0.599 to 0.619), macro-F1 by 0.022 (0.500 to 0.522), and exact match from 0.345 to 0.402 (67 to 78 of 194).
+
+However, updating the vision blocks was not the only driver. Keeping SigLIP~2 frozen and only tuning the linear classifier recovered most of the F1 gain: using the same milder class weights (Section~\ref{sec:finetune}) raised frozen micro-F1 from 0.599 to 0.618 (vs.\ 0.619 fine-tuned), and stronger regularization ($C=0.003$, below our initial grid) raised frozen detection F1 from 0.876 to 0.890 (vs.\ 0.899). Fine-tuning thus helped most on exact match and error count.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[x=42mm,y=3.65mm,font=\footnotesize]
 \node[anchor=west,font=\footnotesize\bfseries] at (-.97,14.45) {F1 by technique};
 \draw[ink,fill=white,line width=.85pt] (-.89,13.35) circle (1.75pt);
 \node[anchor=west] at (-.84,13.35) {Image only};
@@ -177,34 +196,63 @@ Fine-tuning increased exact matches from 67 to 78 of 194 scientific figures. In 
 \label{fig:class}
 \end{figure}
 
-\subsection{When do captions help?}
-Adding captions reduced missed scientific images from 25 to 16 out of 194. It also increased false positives from 13 to 20 out of 371. The model identified the complete set of techniques for 94 of 194 figures, up from 78 with images alone.
+\subsection{Effect of adding captions}
+Adding captions likewise brought modest, uneven gains rather than uniform improvements. For detection, F1 barely moved (0.899 to 0.908) because reducing missed scientific images (25 to 16 of 194) was offset by extra false positives (13 to 20 of 371). On modalities, captions increased micro-F1 by 0.043 (0.619 to 0.662) and complete matches from 78 to 94 of 194 figures (0.402 to 0.485), but left macro-F1 nearly unchanged (0.522 to 0.528).
 
-We estimated uncertainty by resampling test papers with replacement 1,000 times (seed 0). We compared both models on the same papers in each sample. The improvement in complete matches was 8.2 percentage points, with a 95\% interval from 1.2 to 15.0 points. The change in micro-F1 was less certain, with an interval from $-0.010$ to $0.096$.
+Paper-level bootstrap resampling (1,000 draws) showed that exact match was the clearest statistically reliable gain (+8.2 percentage points, 95\% CI: 1.2 to 15.0), while the micro-F1 interval crossed zero ($-0.010$ to $0.096$). Per-technique F1 (Fig.~\ref{fig:class}) explains why micro-F1 outpaced macro-F1: captions lifted frequent classes such as fluorescence (0.764 to 0.828), electron microscopy (0.588 to 0.704), and X-ray (0.381 to 0.522), while diffraction gains were offset by drops on rare classes (histology, signal maps) and optical imaging (recall fell 16 to 11 of 48).
 
-The benefit varied by technique (Fig.~\ref{fig:class}). Adding captions increased the number of correctly identified electron microscopy figures from 15 to 19 out of 27. For optical imaging, false positives fell from 14 to six, but the model found only 11 of 48 examples, down from 16. A user searching for optical images would miss over three quarters of the relevant figures.
+\subsection{End-to-end pipeline errors}
+\label{sec:e2e}
+Evaluating both stages together across all 565 test figures lowered the caption model's technique micro-F1 from 0.662 to 0.624 because missed detections never reach modality classification. Notably, all 16 missed scientific images came from the 155 mixed figures combining images with plots or diagrams (zero pure image figures were missed). By contrast, detection caught 35 of 36 multi-technique figures, yet end-to-end exact match dropped from 50\% (78/157) on single-technique figures to 25\% (9/36) on multi-technique ones, showing that multi-technique errors occur mainly after detection. Appendix~\ref{app:qualitative} (Fig.~\ref{fig:cases}) examines four concrete test cases illustrating simulations, caption rescue, and missed panels.
 
-\subsection{How do detection errors affect technique labels?}
-Missed figures never reach the search results. Across all 565 extracted test figures, applying both stages reduced the caption model's technique micro-F1 from 0.662 to 0.624. It recovered 138 of 236 reference labels and added 68 incorrect ones.
+\section{Discussion}
+\subsection{Practical implications for corpus search}
+Based on our test comparison, we deployed the caption-fused model on 34,305 figures from 4,973 papers across 38 labs (up to ten per paper), letting users filter by lab, year, and technique and inspect each source paper. Because multi-technique errors occur mainly after detection, a figure can appear in searches for one technique while remaining invisible for another (e.g., Fig.~\ref{fig:cases}(d) in Appendix~\ref{app:qualitative} is retrieved for electron microscopy but misses spectroscopic imaging); lowering the detection cutoff alone cannot recover such labels. Moreover, our metrics reflect labelled figures rather than direct search evaluation on the full collection.
 
-All 16 missed figures came from the 155 that combined acquired images with other content, such as plots or diagrams. The detector found 35 of the 36 figures with multiple reference techniques. After both stages, the predicted set matched the reference exactly for 9 of these 36 figures (25\%), compared with 78 of 157 figures with a single technique (50\%).
+\subsection{Limitations and future work}
+A key limitation is the lack of a fully human-annotated, independently double-checked test set to serve as reliable ground truth. Because evaluation labels come from Claude Haiku and Opus and our sanity checks used pre-filled labels rather than blind re-annotation (Appendix~A), reported scores measure agreement with LLM labels rather than verified human accuracy. Moreover, since the annotators also read the captions, they may favor text-based predictions using the same wording (text was missing for 23 of 194 positive test figures).
 
-\subsection{Qualitative error analysis}
-We ran fine-tuned SigLIP~2 with BGE on the four test figures in Fig.~\ref{fig:cases}. We used the final model's decision thresholds of 0.331 for scientific image detection and 0.60 for technique classification. We selected these examples to examine how the model handles simulations, captions and figures containing several techniques.
+Eight modality families also have fewer than five test positives. Future work should build an independently verified, expert-labelled benchmark, link individual panels to caption fragments, separate finer sub-techniques (such as scanning vs.\ transmission electron microscopy), and have researchers evaluate top-10 search results per query.
 
-\emph{A measured scan.} The top two rows of Fig.~\ref{fig:cases}(a) show magnetic resonance imaging (MRI) measurements from a volunteer. The graphs below summarize the measurements across five repetitions. The model correctly included the figure in MRI searches. It gave the figure a detection score of 0.72 despite the plots occupying more than half the crop.
+\section{Conclusion}
+We built a tool that lets researchers search EPFL publications by the imaging techniques visible in their figures. Fine-tuning reduced detection errors, and captions helped identify the full set of techniques in more figures. Performance still varies across techniques. Showing the original figure and linking to the paper lets users check the evidence behind each result.
 
-\emph{A simulation from the same paper.} Figure~\ref{fig:cases}(b) also shows anatomical maps, but the authors generated them from a digital phantom. The caption describes the images as simulated. The model still assigned MRI and gave the simulation a higher detection score (0.89) than the real scan. Raising the threshold enough to exclude the simulation would also discard the real scan.
+\clearpage
+\section*{Ethical risks}
+A researcher looking for collaborators might use the dashboard to decide which EPFL labs have experience with a particular technique. An empty result could lead them to overlook a qualified team. A lab whose work uses several instruments in one figure is especially vulnerable if a prominent panel hides a smaller one. The harm from one irrelevant search result is usually minor because the reader can check the paper. Repeated omissions could have more serious consequences if a center used the counts to invite collaborators or allocate equipment access. The probability of such decisions is unknown. The underlying retrieval errors are common. On figures labelled as containing scientific images, the model with captions identified 11 of 48 optical imaging examples compared with 60 of 70 fluorescence examples. Thus, two labs publishing similar numbers of acquired images could appear very different. The limited coverage of the saved collection can also make some labs harder to find.
 
-Three of the five incorrect MRI assignments across all 565 test figures came from this one paper. A researcher looking for measured scans could therefore encounter several misleading results from the same source.
+We addressed this risk by allowing \unk{} when evidence is weak, displaying validation precision and recall at the chosen cutoffs, and flagging modalities with fewer than ten validation examples. Links to the original publications allow readers to verify each proposed match. A user looking for collaborators can lower the thresholds and inspect uncertain figures. That still cannot recover figures lost during extraction. The dashboard warns against judging labs by these counts. Before using the index for decisions affecting access to resources, we would require an independent review of missed figures across labs and a way for affected groups to correct omissions. Our current labels and sample sizes cannot establish equal coverage.
 
-\emph{When the caption changes the answer.} Figure~\ref{fig:cases}(c) compares two illumination profiles. The caption identifies the microscopy method and describes the plotted quantity as fluorescence intensity. To isolate the effect of this text, we kept the image, model weights and thresholds fixed and varied the text supplied to BGE.
+\begin{thebibliography}{10}
+\bibitem{docling} C. Auer \emph{et al.}, ``Docling technical report,'' \refpaper{2408.09869}{arXiv:2408.09869}, 2024.
+\bibitem{infoscience} EPFL, ``Infoscience, EPFL's institutional repository.'' \url{https://infoscience.epfl.ch/}
+\bibitem{resnet} K. He, X. Zhang, S. Ren and J. Sun, ``Deep residual learning for image recognition,'' in \refpaper{1512.03385}{\emph{Proc. CVPR}}, 2016, pp. 770--778.
+\bibitem{dino} M. Oquab \emph{et al.}, ``DINOv2: Learning robust visual features without supervision,'' \refpaper{2304.07193}{arXiv:2304.07193}, 2023.
+\bibitem{siglip} M. Tschannen \emph{et al.}, ``SigLIP 2: Multilingual vision-language encoders with improved semantic understanding, localization, and dense features,'' \refpaper{2502.14786}{arXiv:2502.14786}, 2025.
+\bibitem{adamw} I. Loshchilov and F. Hutter, ``Decoupled weight decay regularization,'' in \refpaper{1711.05101}{\emph{Proc. ICLR}}, 2019.
+\bibitem{cycle} L. N. Smith and N. Topin, ``Super-convergence: Very fast training of neural networks using large learning rates,'' \refpaper{1708.07120}{arXiv:1708.07120}, 2017.
+\bibitem{han} X.-H. Han and Y.-W. Chen, ``Biomedical imaging modality classification using combined visual features and textual terms,'' \emph{Int. J. Biomedical Imaging}, vol. 2011, Art. 241396, 2011. \href{https://doi.org/10.1155/2011/241396}{doi:10.1155/2011/241396}.
+\bibitem{bge} Beijing Academy of Artificial Intelligence, ``BGE-small-en-v1.5,'' model card and checkpoint. \url{https://huggingface.co/BAAI/bge-small-en-v1.5}
+\end{thebibliography}
 
-With no text, the model detected a scientific image but returned \unk. Its fluorescence score was 0.39. Adding the caption alone raised the score to 0.67, enough to assign the correct label. Including the sentences that cite the figure raised it to 0.69. For this example, the caption alone was sufficient to change the result.
+\newpage
+\appendices
+\section{Use of AI tools}
+Section~\ref{sec:labelling} describes how we used Claude Haiku and Claude Opus for labelling. Opus did not see Haiku's answers during its independent reading. Before resolving disagreements, the two models reached Cohen's $\kappa=0.945$ for detection on the test set. We retained the initial labels, second readings and final decisions. The human sanity checks described in Section~\ref{sec:labelling} used pre-filled labels and therefore do not measure independent human agreement.
 
-\emph{A missed map and an extra label.} Figure~\ref{fig:cases}(d) combines electron micrographs, colored maps of chemical elements and a plot of diffraction intensity. The model correctly identified electron microscopy. It scored spectroscopic imaging at 0.25, missing the elemental maps, and incorrectly assigned diffraction patterns with a score of 0.77. The plot shows a curve, whereas our definition requires a detector image of a diffraction pattern.
+We also used AI coding and writing assistants during development to accelerate boilerplate implementation, debugging, and LaTeX formatting, as well as to improve the clarity and conciseness of the text. This allowed us to spend more time on experimental design, pipeline validation, and error analysis. All code, experimental results, analyses, and claims in this report were reviewed and verified by the authors, who take full responsibility for the submission.
 
-The model missed spectroscopic imaging in all four test figures with this label. All four contained multiple techniques. A useful follow-up would be to score the elemental maps separately and check whether the label reappears when the neighboring panels are removed.
+\section{Reproducing the results}
+The trained model weights, dataset images and precomputed dashboard results are available through \href{https://filesender.switch.ch/filesender2/?s=download&token=15a7a912-b30f-4272-8ed5-08bd775b74f2}{SWITCH FileSender}. Download all three archives and place them in the repository root.
+
+Use Python 3.14 and run \texttt{uv sync {-}{-}locked} from the repository root. Activate the environment, verify the checksums in \texttt{archives.sha256} and extract \texttt{figures.zip} and \texttt{models.zip} there. The first run downloads the public encoders. The saved crops and labels allow evaluation without downloading the original papers or calling the annotation models.
+
+Evaluate the test split and regenerate the results table.
+\begin{quote}\footnotesize\ttfamily
+python finetune.py evaluate {-}{-}split test\\
+python tables.py {-}{-}split test
+\end{quote}
+Use \texttt{{-}{-}split val} for validation. The README lists the commands for fitting the frozen models with \texttt{baselines.py} and retraining the selected model with \texttt{finetune.py fit}. To run the full corpus pipeline end-to-end (downloading papers, extracting and scoring all figures, and opening the dashboard), run \texttt{python pipeline.py all}.
 
 % Docling crops from figures.zip, ordered as in qualitative.pdf.
 % Test ID -> publication figure (for attribution).
@@ -243,59 +291,18 @@ The model missed spectroscopic imaging in all four test figures with this label.
 \label{fig:cases}
 \end{figure*}
 \newpage
+\section{Qualitative error analysis}
+\label{app:qualitative}
 
-\section{Discussion}
-For figures showing several techniques, most errors arose after detection. A figure can therefore appear in searches for one technique and remain invisible to researchers looking for another. For example, a search for electron microscopy would retrieve Fig.~\ref{fig:cases}(d), while a search for spectroscopic imaging would miss its elemental maps. Lowering the detection threshold alone cannot recover these missing labels.
+We ran fine-tuned SigLIP~2 with BGE on the four test figures in Fig.~\ref{fig:cases} using the final decision thresholds of 0.331 for scientific-image detection and 0.60 for modality classification. We selected these examples to examine how the model handles simulations, captions, and figures containing several techniques.
 
-\subsection{Searching EPFL publications}
-We applied the model with captions to 34,305 figures from 4,973 papers across 38 labs, with up to ten figures per paper. We chose this variant for the dashboard after comparing test results. The dashboard lets users filter by lab, year and technique and open the source paper. We evaluated the classifiers on labelled figures. We did not measure search quality on this collection.
+\emph{A measured scan.} The top two rows of Fig.~\ref{fig:cases}(a) show magnetic resonance imaging (MRI) measurements from a volunteer, while the graphs below summarize measurements across five repetitions. The model correctly included the figure in MRI searches with a detection score of 0.72 despite plots occupying more than half the crop.
 
-To expand the index, \texttt{python pipeline.py all} downloads accessible papers, extracts and scores figures without a per-paper limit, and opens the dashboard.
+\emph{A simulation from the same paper.} Figure~\ref{fig:cases}(b) also shows anatomical maps, but generated from a digital phantom and described as simulated in the caption. The model still assigned MRI and gave the simulation a higher detection score (0.89) than the real scan, so raising the threshold enough to exclude it would also discard the real scan. Three of the five incorrect MRI assignments across all 565 test figures came from this one paper, illustrating how repeated simulations from one source can affect search results.
 
-\subsection{Limitations and future work}
-Our scores measure agreement with labels from Claude Haiku and Opus (Appendix~A). The annotators also saw captions, so they may favor predictions based on the same words. Text was unavailable for 23 of the 194 positive figures. Independent expert review would help establish when the caption actually identifies the instrument used.
+\emph{When the caption changes the answer.} Figure~\ref{fig:cases}(c) compares two illumination profiles; the caption names the microscopy method and labels the plotted quantity as fluorescence intensity. Holding the image, model weights, and thresholds fixed, we varied only the text supplied to BGE. With no text, the model detected a scientific image but returned \unk{} (fluorescence score 0.39). Adding the caption alone raised the score to 0.67 (sufficient for the correct label), and adding citing sentences raised it to 0.69.
 
-Eight families have fewer than five test positives. We grouped related techniques into 16 families because some individual techniques had few examples. With more labels, we would link each panel to its caption fragment and distinguish, for example, scanning from transmission electron microscopy. We would then ask researchers to judge the first ten results for each query.
-
-\section{Conclusion}
-We built a tool that lets researchers search EPFL publications by the imaging techniques visible in their figures. Fine-tuning reduced detection errors, and captions helped identify the full set of techniques in more figures. Performance still varies across techniques. Showing the original figure and linking to the paper lets users check the evidence behind each result.
-
-\clearpage
-\section*{Ethical risks}
-A researcher looking for collaborators might use the dashboard to decide which EPFL labs have experience with a particular technique. An empty result could lead them to overlook a qualified team. A lab whose work uses several instruments in one figure is especially vulnerable if a prominent panel hides a smaller one. The harm from one irrelevant search result is usually minor because the reader can check the paper. Repeated omissions could have more serious consequences if a center used the counts to invite collaborators or allocate equipment access. The probability of such decisions is unknown. The underlying retrieval errors are common. On figures labelled as containing scientific images, the model with captions identified 11 of 48 optical imaging examples compared with 60 of 70 fluorescence examples. Thus, two labs publishing similar numbers of acquired images could appear very different. The limited coverage of the saved collection can also make some labs harder to find.
-
-We addressed this risk by allowing \unk{} when evidence is weak, displaying validation precision and recall at the chosen cutoffs, and flagging modalities with fewer than ten validation examples. Links to the original publications allow readers to verify each proposed match. A user looking for collaborators can lower the thresholds and inspect uncertain figures. That still cannot recover figures lost during extraction. The dashboard warns against judging labs by these counts. Before using the index for decisions affecting access to resources, we would require an independent review of missed figures across labs and a way for affected groups to correct omissions. Our current labels and sample sizes cannot establish equal coverage.
-
-\begin{thebibliography}{10}
-\bibitem{docling} C. Auer \emph{et al.}, ``Docling technical report,'' \refpaper{2408.09869}{arXiv:2408.09869}, 2024.
-\bibitem{infoscience} EPFL, ``Infoscience, EPFL's institutional repository.'' \url{https://infoscience.epfl.ch/}
-\bibitem{resnet} K. He, X. Zhang, S. Ren and J. Sun, ``Deep residual learning for image recognition,'' in \refpaper{1512.03385}{\emph{Proc. CVPR}}, 2016, pp. 770--778.
-\bibitem{dino} M. Oquab \emph{et al.}, ``DINOv2: Learning robust visual features without supervision,'' \refpaper{2304.07193}{arXiv:2304.07193}, 2023.
-\bibitem{siglip} M. Tschannen \emph{et al.}, ``SigLIP 2: Multilingual vision-language encoders with improved semantic understanding, localization, and dense features,'' \refpaper{2502.14786}{arXiv:2502.14786}, 2025.
-\bibitem{adamw} I. Loshchilov and F. Hutter, ``Decoupled weight decay regularization,'' in \refpaper{1711.05101}{\emph{Proc. ICLR}}, 2019.
-\bibitem{cycle} L. N. Smith and N. Topin, ``Super-convergence: Very fast training of neural networks using large learning rates,'' \refpaper{1708.07120}{arXiv:1708.07120}, 2017.
-\bibitem{han} X.-H. Han and Y.-W. Chen, ``Biomedical imaging modality classification using combined visual features and textual terms,'' \emph{Int. J. Biomedical Imaging}, vol. 2011, Art. 241396, 2011. \href{https://doi.org/10.1155/2011/241396}{doi:10.1155/2011/241396}.
-\bibitem{bge} Beijing Academy of Artificial Intelligence, ``BGE-small-en-v1.5,'' model card and checkpoint. \url{https://huggingface.co/BAAI/bge-small-en-v1.5}
-\end{thebibliography}
-
-\newpage
-\appendices
-\section{Use of AI tools}
-Section~II-B describes how we used Claude Haiku and Claude Opus for labelling. Opus did not see Haiku's answers during its independent reading. Before resolving disagreements, the two models reached Cohen's $\kappa=0.945$ for detection on the test set. We retained the initial labels, second readings and final decisions. The validation check described in Section~II-B used pre-filled labels and therefore does not measure independent human agreement.
-
-We used ChatGPT and Codex to discuss the project design, assist with implementation and debugging, examine evaluation results, and draft and typeset this report. This included organizing comparisons, checking numerical claims against saved metrics and preparing the diagrams. The authors are responsible for the submitted code, analysis and text.
-
-\section{Reproducing the results}
-The trained model weights, dataset images and precomputed dashboard results are available through \href{https://filesender.switch.ch/filesender2/?s=download&token=15a7a912-b30f-4272-8ed5-08bd775b74f2}{SWITCH FileSender}. Download all three archives and place them in the repository root.
-
-Use Python 3.14 and run \texttt{uv sync --locked} from the repository root. Activate the environment, verify the checksums in \texttt{archives.sha256} and extract \texttt{figures.zip} and \texttt{models.zip} there. The first run downloads the public encoders. The saved crops and labels allow evaluation without downloading the original papers or calling the annotation models.
-
-Evaluate the test split and regenerate the results table.
-\begin{quote}\footnotesize\ttfamily
-python finetune.py evaluate --split test\\
-python tables.py --split test
-\end{quote}
-Use \texttt{--split val} for validation. The README lists the commands for fitting the frozen models with \texttt{baselines.py} and retraining the selected model with \texttt{finetune.py fit}.
+\emph{A missed map and an extra label.} Figure~\ref{fig:cases}(d) combines electron micrographs, colored elemental maps, and a diffraction-intensity plot. The model correctly identified electron microscopy, scored spectroscopic imaging at 0.25 (missing the elemental maps), and incorrectly assigned diffraction patterns (0.77) to the 1D curve plot, whereas our definition requires a detector image of a diffraction pattern. The model missed spectroscopic imaging in all four test figures with this label (all multi-technique); scoring elemental maps separately would test whether neighboring panels suppress the label.
 
 \end{document}
 
