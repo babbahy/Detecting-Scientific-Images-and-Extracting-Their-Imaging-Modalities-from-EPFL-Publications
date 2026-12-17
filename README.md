@@ -7,9 +7,9 @@ CS-433 Project 2 (ML4Science), hosted by the EPFL Center for Imaging. The system
 
 The report is in [report/report.pdf](report/report.pdf). This README explains how to reproduce its tables, figure and counts; the labels themselves come from language models and cannot be regenerated exactly.
 
-## For the marker: run our model
+## How to run our model
 
-**[Download the project archives from SWITCH FileSender](https://filesender.switch.ch/filesender2/?s=download&token=15a7a912-b30f-4272-8ed5-08bd775b74f2)**
+**[Download the project archives from SWITCH FileSender](https://filesender.switch.ch/filesender2/?s=download&token=e02ef613-d150-4190-ab0f-3e30db3e5946)**
 
 | Archive | Contents | Size |
 |---|---|---:|
@@ -88,7 +88,7 @@ uv sync --locked --python 3.14
 python -m unittest discover -s tests
 ```
 
-Download the archives you need from [SWITCH FileSender](https://filesender.switch.ch/filesender2/?s=download&token=15a7a912-b30f-4272-8ed5-08bd775b74f2) and place them in the repository root. Verify their checksums and extract the downloaded files.
+Download the archives you need from [SWITCH FileSender](https://filesender.switch.ch/filesender2/?s=download&token=e02ef613-d150-4190-ab0f-3e30db3e5946) and place them in the repository root. Verify their checksums and extract the downloaded files.
 
 ```sh
 shasum -a 256 -c --ignore-missing archives.sha256
