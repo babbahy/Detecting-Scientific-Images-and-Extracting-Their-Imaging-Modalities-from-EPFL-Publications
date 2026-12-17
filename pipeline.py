@@ -341,24 +341,6 @@ def score(args, ws):
             break
     else:
         raise SystemExit("Scoring did not finish; see the messages above and run `score` again to resume.")
-    validation_scores(args, ws)
-
-
-def validation_scores(args, ws):
-    """Scores of the validation split, for the dashboard's precision and recall at the chosen thresholds."""
-    import pandas as pd
-
-    if (ws.scores / "val_scores.parquet").exists() or (ROOT / "data" / "corpus" / "val_scores.parquet").exists():
-        return
-    paths = pd.read_parquet(DATASET / "detection" / "val.parquet", columns=["image_path"]).image_path
-    images = next((folder for folder in (ROOT, ws.root) if all((folder / path).exists() for path in paths)), None)
-    if images is None:
-        print("The dashboard shows precision and recall on the validation split once its figures are available: "
-              "unzip figures.zip, then run `python score_corpus.py --check val`.")
-        return
-    options = ["--check", "val", "--images", str(images), "--out", str(ws.scores)]
-    options += ["--offline"] * args.offline + (["--device", args.device] if args.device else [])
-    subprocess.run([sys.executable, str(ROOT / "score_corpus.py"), *options], cwd=ROOT, check=True)
 
 
 # ---------------------------------------------------------------------------------------------------------------

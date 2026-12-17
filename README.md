@@ -142,7 +142,7 @@ python finetune.py fit
 
 ## Dashboard
 
-We chose fine-tuned SigLIP 2 with BGE for the search application after comparing test results. The dashboard lets researchers browse 34,305 figures from 4,973 papers by lab, year and technique. The collection is for search only. The sliders show how the two thresholds affect precision and recall on the separate labelled validation split. Search quality across the collection has not been evaluated.
+We chose fine-tuned SigLIP 2 with BGE for the search application after comparing test results. The dashboard lets researchers browse 34,305 figures from 4,973 papers by lab, year and technique. The collection is for search only. It shows each figure with the label our model gave it: scientific image or not and, for a scientific image, its techniques. The gallery opens any figure with all its details (full image, caption, citing sentences, every technique score, paper and Infoscience link), and the lab × technique map shows every technique for every lab, a click on a cell opening its figures. The sidebar filters by model label, technique, lab, year and text and, for the figures of our dataset, by their dataset label: mixed figures and figures where the model and the dataset disagree. A slider sets the confidence for scientific-or-not (default 0.331); techniques are assigned from a score of 0.60. Search quality across the collection has not been evaluated.
 
 ```sh
 # Scores already computed (data/corpus/, delivered in dashboard.zip):
@@ -174,7 +174,7 @@ python pipeline.py all --workers 2 --processes 3 --half
 | 4. Our model | `python pipeline.py score --processes 3 --half`: fine-tuned SigLIP 2 + BGE captions, the probability that each figure is scientific and 16 technique scores | `data/corpus/scores.parquet`, `data/corpus/thumbs/` |
 | 5. Dashboard | `python pipeline.py dashboard` (or `streamlit run dashboard.py -- --data <work>/data/corpus`) | – |
 
-`python pipeline.py status` shows how far each step got. Steps 2 to 4 are the code that built the delivered corpus: on three papers, Docling re-extracted 18 of their 19 kept figures pixel for pixel. Docling and scoring dominate the run time; on an Apple-silicon laptop the full corpus takes about a day. `--workers` (PDFs converted at the same time, about 3 GB of memory each, default 2) and `--processes` (copies of our model sharing the figures in chunks of 512, about 4 GB each, default 1) only make the run faster: the scores are the same with any number. The dashboard's precision and recall on validation need the validation figures: when they are available (`figures.zip`, or a full run at the repository root), `score` also writes `data/corpus/val_scores.parquet`; without them the dashboard says so.
+`python pipeline.py status` shows how far each step got. Steps 2 to 4 are the code that built the delivered corpus: on three papers, Docling re-extracted 18 of their 19 kept figures pixel for pixel. Docling and scoring dominate the run time; on an Apple-silicon laptop the full corpus takes about a day. `--workers` (PDFs converted at the same time, about 3 GB of memory each, default 2) and `--processes` (copies of our model sharing the figures in chunks of 512, about 4 GB each, default 1) only make the run faster: the scores are the same with any number.
 
 ## Code organisation
 

@@ -11,7 +11,7 @@ It stores scores, not decisions: the dashboard applies the thresholds the user p
 
 The corpus run works in chunks and resumes where it stopped; it also writes a 256-pixel thumbnail of each figure for
 the dashboard gallery. Outputs go to data/corpus/: scores.parquet (corpus), val_scores.parquet (validation split,
-used by the dashboard to show precision and recall at the chosen thresholds) and thumbs/.
+from --check val) and thumbs/.
 """
 import argparse
 import os
